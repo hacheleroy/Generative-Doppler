@@ -4,6 +4,35 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Does conditional flow matching improve calibration?
+
+**Flow matching helped on the held-out rotating disk. The likelihood-trained normalizing flow had lower mean energy scores in the four other test regions.** Both underestimated uncertainty on the disk and tubes. Both gave overly broad 90% intervals on the mice in terms of empirical coverage.
+
+![Energy, predictive coverage and interval score across five test regions](results/generative/matching.png)
+
+| Region | Energy, NF | Energy, FM | Coverage, NF | Coverage, FM |
+|---|---:|---:|---:|---:|
+| 4 mm tube | 0.360 | 0.363 | 82.6% | 86.7% |
+| 2 mm tube | 0.420 | 0.422 | 80.7% | 79.3% |
+| Disk | 0.522 | 0.506 | 77.0% | 82.7% |
+| Mouse 11 | 0.333 | 0.337 | 95.4% | 97.8% |
+| Mouse 12 | 0.329 | 0.337 | 94.3% | 96.7% |
+
+Lower energy scores indicate better forecasts of the full spectrum. Coverage concerns nominal 90% intervals for the fraction of non-DC power at strictly positive frequencies. On the disk, FM also lowered the interval score from 1.065 to 0.820 despite narrower intervals. The interval score penalizes both width and missed observations. Results are means over three seeds, with ranges in the figure. The seeds measure training variability on fixed acquisitions.
+
+**Protocol.** Both models see four echoes and generate 96 spectra of the next 28 echoes using paired Gaussian noise. NF uses six affine coupling layers. FM learns a time-dependent velocity field on straight paths between noise and the observed log-ratios. We integrate it with 12 midpoint steps. Doubling the step count changed mean absolute bin power by less than 0.000034 on the first 128 packets per region for seed 771. The architectures differ, with the same training windows and 28 epochs each.
+
+The two tubes share one recording with a temporal split. Training also uses mouse 10. The disk and mice 11 and 12 are separate held-out acquisitions. The spectral target includes residual tissue. Calibration of absolute blood velocity remains untested.
+
+[Full scores at 50%, 80% and 90%](results/generative/matching.json) · [Code](compare_matching.py)
+
+```bash
+# Use the experimental dependencies and caches described below
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python -m unittest test_compare_matching
+python compare_matching.py ../packet-cache ../mouse-cache
+```
+
 ## How uncertain is the spectrum after four echoes?
 
 **We now sample entire spectra conditioned on four complex echoes.** A normalizing flow learns the joint distribution of power across frequency bins. Adding one ULMShare acquisition to the training set improved prediction on two held-out animals and degraded it on the 4 mm tube. All three training seeds showed this tradeoff.
