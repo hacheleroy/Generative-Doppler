@@ -4,6 +4,37 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Does calibration hold up on a second recording?
+
+**Average coverage hid a failure on one animal.** For a nominal 90% interval, the frozen flow covered 90.5% on average across three second recordings but only 83.8% on mouse 15. Transferring a correction from mice 11 and 12 reduced coverage on that mouse to 74.7%. Using its own first recording brought coverage to 86.0%.
+
+![Coverage for first and second recordings and interval score on repeat acquisitions](results/generative/repeat.png)
+
+| Second recording | Frozen | Pooled from 11–12 | Same mouse, first recording |
+|---|---:|---:|---:|
+| Mouse 14 | 94.6% | 90.1% | 88.8% |
+| Mouse 15 | 83.8% | 74.7% | 86.0% |
+| Mouse 16 | 93.0% | 87.1% | 86.9% |
+| Mean absolute gap across 50%, 80%, 90% | 6.69 pp | 7.75 pp | 4.42 pp |
+| Mean 90% interval score ↓ | 0.865 | 0.956 | 0.879 |
+
+**Six additional recordings.** We keep the same three flow initializations, four-echo input and 96 spectral samples for echoes 5–32. Each ULMShare recording contributes the first 96 beamformed frames, or 1,875 packets on a fixed grid. Calibration targets the positive-frequency fraction of non-DC power. It includes tissue and does not validate blood velocity. Scores are averaged over seeds, with equal weight per mouse. Pixels are correlated.
+
+**First recordings.** We reproduced the mouse 13 check and evaluated three additional mice separately. Using three coherence groups defined from four input echoes on mice 11 and 12 raised average coverage on mice 14–16 from 87.4% with one pooled scale to 88.9%. This left substantial undercoverage on mouse 15 (82.2%). [Group diagnostics](results/generative/coherence.png) · [Detailed scores](results/generative/coherence.json)
+
+**Second recordings.** After observing the first results we compared the original pooled scale with a scale from the first 468 packets of the same animal's first recording. Neither approach uses observed tails from the second recording to adjust predictions. Same-animal calibration reduces the mean absolute coverage gap but slightly worsens the mean interval score relative to the frozen model. [Paired experiment](repeat_transfer.py) · [All scores](results/generative/repeat.json)
+
+Use a sibling checkout of [SB-ULM-tracking](https://github.com/hacheleroy/SB-ULM-tracking/tree/4c82de9822d8b2d00411cfc344f6d6728dadf45b) with its acquisition dependencies. First prepare the mouse 10–13 and packet caches as described in the next section. The additional commands retrieve only the required ranges of the six ULMShare files from NVIDIA Open-H-RF.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+PYTHONPATH=../SB-ULM-tracking/src python -m sbulm.extra_iq ../mouse-cache
+PYTHONPATH=../SB-ULM-tracking/src python repeat_iq.py ../mouse-cache
+python -m unittest test_coherence_transfer test_repeat_transfer
+python coherence_transfer.py ../packet-cache ../mouse-cache
+python repeat_transfer.py ../packet-cache ../mouse-cache
+```
+
 ## Can uncertainty transfer to another acquisition?
 
 **On a separate ULMShare mouse, a correction learned on two other mice brought 90% coverage from 95.9% to 90.6%.** It reduced mean interval width from 0.680 to 0.605. The interval score rose slightly from 0.734 to 0.740 (lower is better). The gain concerns calibration of positive-frequency power, not blood velocity.
