@@ -4,6 +4,39 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can uncertainty transfer to another acquisition?
+
+**On a separate ULMShare mouse, a correction learned on two other mice brought 90% coverage from 95.9% to 90.6%.** It reduced mean interval width from 0.680 to 0.605. The interval score rose slightly from 0.734 to 0.740 (lower is better). The gain concerns calibration of positive-frequency power, not blood velocity.
+
+We freeze each of three normalizing flows trained on tube data and mouse 10. From four echoes each flow draws 96 spectra for echoes 5–32. We adjust the spread of the positive-frequency fraction about its median in logit space, preserving relative power within each band. The scale is the empirical 90th percentile of observed absolute errors divided by the corresponding side of the central 90% interval, using rank ceil(0.9(n+1)).
+
+![Coverage, interval width and score across five evaluation regions](results/generative/transfer.png)
+
+| Region | Calibration / test packets | Frozen | Other acquisitions pooled | Local |
+|---|---:|---:|---:|---:|
+| 4 mm tube | 620 / 1,652 | 84.0% | 84.8% | 88.3% |
+| 2 mm tube | 216 / 576 | 81.8% | 82.6% | 95.2% |
+| Disk | 413 / 1,102 | 77.3% | 77.7% | 92.0% |
+| Mouse 11 | 468 / 1,248 | 95.2% | 97.8% | 90.1% |
+| Mouse 12 | 468 / 1,248 | 94.3% | 97.2% | 89.6% |
+
+Coverage is averaged over three initializations. Calibration uses the first quarter of locations in storage order, evaluation the final two thirds. Packets at each pixel stay together. The two tubes share a recording and are excluded together for transfer to either tube. Local calibration needs observed tails in the target acquisition. It improves the disk interval score (0.938 to 0.845) but widens the 2 mm tube interval from 0.498 to 0.762 and worsens its score (0.731 to 0.804).
+
+**Additional acquisition.** After this comparison, we used only the 936 calibration packets from mice 11 and 12 to fit one scale per seed. On mouse 13 we scored all 1,875 packets from 625 locations over the first 96 beamformed frames without SVD. Coverage at 50%, 80% and 90% changed from 62.1%, 88.8%, 95.9% to 53.5%, 82.4%, 90.6%. The mean absolute coverage error fell from 8.94 to 2.23 percentage points. The spectral energy score stayed at 0.34137 to five decimals. One additional acquisition and correlated pixels cannot establish a general coverage guarantee.
+
+[Five regions](results/generative/transfer.json) · [Held-out acquisition](results/generative/heldout13.json) · [Calibration code](transfer_calibration.py)
+
+Use the dependencies below and a sibling checkout of [SB-ULM-tracking](https://github.com/hacheleroy/SB-ULM-tracking/tree/a510b6c585101d9aa7d51b167b3cd73f32ec8348) with its acquisition dependencies.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+PYTHONPATH=../SB-ULM-tracking/src python -m sbulm.gap_bridge ../mouse-cache
+PYTHONPATH=../SB-ULM-tracking/src python -m sbulm.heldout_phase ../mouse-cache
+python -m unittest test_transfer_calibration
+python transfer_calibration.py ../packet-cache ../mouse-cache
+python heldout_calibration.py ../packet-cache ../mouse-cache
+```
+
 ## Does conditional flow matching improve calibration?
 
 **Flow matching helped on the held-out rotating disk. The likelihood-trained normalizing flow had lower mean energy scores in the four other test regions.** Both underestimated uncertainty on the disk and tubes. Both gave overly broad 90% intervals on the mice in terms of empirical coverage.
