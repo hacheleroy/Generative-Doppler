@@ -4,6 +4,40 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Does calibration transfer to another scanner?
+
+**A calibration penalty helps on three new mice on average but loses coverage on two human carotid recordings.** The earlier half-spread rule has the lowest mean CRPS in both groups. This external check changes anatomy, contrast, probe, acquisition and reconstruction together, so it cannot isolate a scanner effect.
+
+![Four-echo predictions on three ULMShare mice and two Waterloo carotid recordings](results/generative/external.png)
+
+| Test group | Rule | CRPS ↓ | Mean coverage error ↓ | Coverage at 90% |
+|---|---|---:|---:|---:|
+| ULMShare 17–19 | Frozen | 0.1166 | 6.55 pp | 93.8% |
+| | Half | 0.1007 | 6.94 pp | 93.8% |
+| | Joint | 0.1008 | 4.21 pp | 86.3% |
+| Waterloo 0–1 | Frozen | 0.1499 | 7.72 pp | 86.6% |
+| | Half | 0.1172 | 5.03 pp | 88.0% |
+| | Joint | 0.1203 | 13.32 pp | 76.5% |
+
+The flow sees Resolve Stroke tubes and mouse 10. On mice 11–13 we learn a shift and log spread change from four IQ echoes. Joint adds half the mean squared within-recording soft coverage error at 50%, 80% and 90% to the CRPS objective, using sigmoid boundaries of width 0.012 in probability units. Half uses the earlier CRPS fit and halves its log spread change. No target tails enter training or prediction. Echoes 5–32 define the non-DC spectrum for evaluation. Positive-frequency mass includes tissue. This is a spectral forecast without a blood velocity reference.
+
+We average scores over three seeds and then recordings. Coverage error averages absolute deviations at the three levels within each seed and file. Joint coverage at 90% falls to 79.6% on mouse 19 and 70.9% on Waterloo Acq1. Each file contributes 1,875 correlated packets on a fixed grid. Two files need not represent two subjects.
+
+**Data and processing.** Open-H-RF [ULMShare](https://huggingface.co/datasets/nvidia/Open-H-RF/tree/main/ulmshare) (Rauby et al., Verasonics Vantage 256) and [Waterloo carotid](https://huggingface.co/datasets/nvidia/Open-H-RF/tree/main/waterloo-carotid) ([Hsu 2025](https://hdl.handle.net/10012/21738), LITMUS, US4R family, L14-5) are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We beamform 96 frames from each file. Waterloo uses analytic RF, delay and sum over both transmit angles, a 25 × 25 grid at 6–26 mm depth and no future-based mask. Mouse data use the same replay as below. Only derived scores and figures are included.
+
+[Reader](external_iq.py) · [Joint objective](external_calibration.py) · [All files and seeds](results/generative/external.json)
+
+Use the sibling ULM repository and previous training caches for mice 10–13 and the phantom.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+for k in 17 18 19 Acq0 Acq1
+do
+    PYTHONPATH=../SB-ULM-tracking/src python external_iq.py ../mouse-cache "$k"
+done
+python external_calibration.py ../packet-cache ../mouse-cache
+```
+
 ## Can four echoes adapt a predictive distribution to a new recording?
 
 **A learned adjustment improved the positive-frequency power forecast on all eight test recordings.** Applying half the predicted change in log spread reduced mean CRPS by 14.4% on the original six recordings and 15.1% on two additional recordings. Calibration at individual coverage levels remains variable.
