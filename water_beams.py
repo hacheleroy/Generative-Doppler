@@ -11,7 +11,7 @@ def grid():
     return z.ravel(), x.ravel()
 
 
-def beams(folder, key):
+def beams(folder, key, start=0):
     r = RangeReader(folder / key, key)
     r.url = f"https://huggingface.co/datasets/nvidia/Open-H-RF/resolve/main/waterloo-carotid/data/{key}.hdf5"
     with h5py.File(r) as f:
@@ -22,13 +22,17 @@ def beams(folder, key):
             for n in ("sampling_frequency", "center_frequency", "sound_speed")
         ]
         ex = f["probe/probe_geometry"][:, 0].astype(float)
-        dt = s["time_to_next_transmit"][:96].sum(1)
+        end = start + (96 if start == 0 else 32)
+        dt = s["time_to_next_transmit"][start:end].sum(1)
         assert np.allclose(dt, dt[0])
         z, x = [a[:, None] for a in grid()]
         out = []
         rows = []
         for k, a in enumerate(s["polar_angles"][:]):
-            raw = hilbert(t["data/raw_data"][:96, k, :, :, 0], axis=1)
+            raw = hilbert(
+                t["data/raw_data"][start:end, k, :, :, 0],
+                axis=1,
+            )
             tx = x * np.sin(a) + z * np.cos(a) - min(ex * np.sin(a))
             u = ((tx + np.hypot(x - ex, z)) / c - s["initial_times"][k]) * fs
             j = np.floor(u).astype(int)
@@ -51,10 +55,12 @@ def beams(folder, key):
                     * np.array([np.sin(a) + np.sin(b), np.cos(a) + np.cos(b)])
                 )
         np.savez(
-            folder / (key + "beams.npz"), y=np.stack(out, 1), matrix=np.stack(rows)
+            folder / (key + (f"beams{start}.npz" if start else "beams.npz")),
+            y=np.stack(out, 1),
+            matrix=np.stack(rows),
         )
 
 
 if __name__ == "__main__":
     for key in ["Acq0", "Acq1"]:
-        beams(Path(sys.argv[1]), key)
+        beams(Path(sys.argv[1]), key, int(sys.argv[2]) if len(sys.argv) > 2 else 0)

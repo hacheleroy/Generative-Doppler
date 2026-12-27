@@ -4,6 +4,34 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can four echoes identify where directional coupling helps?
+
+**Ranking sites by the predicted coupling strength makes the average log score gain positive in both Waterloo recordings.** The effect shrinks on a later 32-frame window. A simple relative variation ranking is competitive on Acq1.
+
+![Log score gains at two times and overlap of the selected regions with a reference power map](results/generative/regional.png)
+
+| Gain in nats per view spectrum over all 275 sites | Local 0 | Local 1 | Other 0 | Other 1 |
+|---|---:|---:|---:|---:|
+| Previous quartiles, frames 64–95 | −0.00788 | −0.01405 | −0.00964 | −0.01113 |
+| Learned strength, 64–95 | +0.01074 | +0.00681 | +0.00510 | −0.00205 |
+| Learned top 42 only, 64–95 | +0.01948 | +0.01216 | +0.00669 | +0.00842 |
+| Learned top 42 only, 96–127 | +0.00434 | +0.00650 | +0.00154 | +0.00059 |
+| Relative variation top 42, 96–127 | +0.00023 | +0.00661 | +0.00027 | +0.00079 |
+
+**Training.** Fit the two marginal models on one early block and measure the directional log score gain on the other, then reverse roles. Each training site yields a quadratic gain curve in coupling strength. A regularized linear model fits these curves using only four echoes of power, relative temporal variation and complex lag coherence across four views. We clip strengths to [0, 1.5]. The selective rule uses the 42 highest predicted strengths and sets the rest to zero. The variation control changes the ranking only.
+
+**Evaluation.** Local uses the target recording's earlier left side. Other uses the opposite recording. Each right-side packet contains four input echoes, 16 for a velocity proxy and 12 for spectra. The index-64 map enters only after scoring. Of its 42 highest-power sites, local ranking finds 32 and 38, versus 25 and 38 with relative variation. The number 42 comes from the earlier experiment. On frames 96–127, frozen local selection gains 0.0284 and 0.0425 within the chosen regions. Reversing the lateral sign gives −0.0647 and −0.0249. These are correlated windows in two recordings. They cannot establish cross-device performance or more accurate velocity estimates.
+
+[Learning and evaluation](regional.py) · [Scores, coefficients and masks](results/generative/regional.json)
+
+Prepare the earlier Waterloo beam and map caches below. From this repository, with the ULM package on the Python path, run
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python water_beams.py ../mouse-cache 96
+python regional.py ../mouse-cache
+```
+
 ## Does the direction of motion help predict the spectrum?
 
 **Keeping the four steered views separate reveals a directional effect at high-power sites.** The effect survives a temporal split between the two prediction targets. Across the full grid, coupling slightly worsens the score in both recordings.
