@@ -51,7 +51,7 @@ def utility(train, test, G):
     proj = np.linalg.solve(a.T @ a + np.diag([0] + [50] * x.shape[1]), a.T)
     w = proj @ v
     dev = v - a @ w
-    cov = dev.T @ dev / len(x) + np.eye(2) * 1e-8
+    cov = dev.T @ dev / len(x) + np.eye(v.shape[1]) * 1e-8
     b = proj @ z.reshape(len(x), -1)
     var = ((z - (a @ b).reshape(z.shape)) ** 2).mean(0).clip(min=1e-6)
     xt, vt, zt, _ = test

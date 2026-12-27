@@ -4,6 +4,37 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Does a continuous coupling weight transfer to another probe?
+
+**A mixture learned from four echoes beats a constant mixture on both Waterloo recordings and both Resolve Stroke tubes.** In the 2 mm tube, always applying the coupled model scores slightly higher. A positive gain on the baseline clip cautions against interpreting the weight as a blood-flow probability.
+
+![Four-echo mixture maps on the two Waterloo acquisitions and frozen transfer scores across four windows](results/generative/mixture_gate.png)
+
+| Log gain per view spectrum (nats) | Always coupled | Constant mix | Shuffled weights | Learned mix | Sign flip |
+|---|---:|---:|---:|---:|---:|
+| Waterloo 0, frames 64–95 | −0.36943 | +0.01561 | +0.00439 | +0.03405 | −0.01918 |
+| Waterloo 1, frames 64–95 | −0.47481 | +0.00752 | −0.00930 | +0.01949 | −0.00659 |
+| Waterloo 0, frames 96–127 | −0.32298 | −0.00300 | −0.01241 | +0.00236 | −0.01289 |
+| Waterloo 1, frames 96–127 | −0.54267 | +0.00732 | −0.00804 | +0.01686 | +0.01376 |
+| Resolve Stroke, 4 mm | +0.23874 | +0.21610 | +0.25566 | +0.29784 | −0.22191 |
+| Resolve Stroke, 2 mm | +3.04570 | +2.35702 | +2.94750 | +3.02141 | −0.66799 |
+| Resolve Stroke, 6 mm offset | +0.08152 | +0.33995 | +0.29545 | +0.31706 | −0.14680 |
+| Resolve Stroke, baseline | +0.26017 | +0.49311 | +0.47365 | +0.47043 | +0.44042 |
+
+**Waterloo.** A logistic function of four observed echoes mixes the independent density with the directional density at fixed strength 0.5. We maximize the mixture log score on two cross-fitted early blocks, retaining the previous left/right split and 4/16/12 disjoint input, velocity proxy and spectrum samples. We refit both marginals on the joined training blocks. The spatial control permutes weights 128 times within each evaluation block. Maps show frames 96–99. On Acq0 the previous top-42 rule remains stronger in the late window (+0.00434). Flipping lateral sign still yields a gain on late Acq1.
+
+**Probe transfer.** A separate scalar model learns from individual views pooled across both Waterloo L14-5 recordings (128 elements, 5 MHz). It uses dimensionless lag-one phase, relative variation and coherence. With all coefficients and scaling frozen, we evaluate full-aperture IQ from the Resolve Stroke SN2652 (256 elements, 2.03125 MHz). We use four 32-frame windows starting at 16000 and 800 sites per tube without a power threshold. Controls use 1,600 offset sites or the same tube locations starting at frame zero. The scalar sign control reverses phase. Each point in panel C is one window mean.
+
+**Scope.** The scalar model scores −0.01935 and +0.07134 on late Waterloo views. Scores reflect different prediction tasks across probes. Neighboring sites, views and windows are correlated. The phantom test concerns spectral dependence on a phase proxy. It cannot verify lateral velocity transfer, true flow velocity or general device independence.
+
+[Model](mixture_gate.py) · [Maps, weights and block results](results/generative/mixture_gate.json) · [Phantom attribution](#does-staggered-timing-work-on-measured-signals)
+
+With both Waterloo beam caches below and the Resolve Stroke range cache, run
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python mixture_gate.py ../mouse-cache cache
+```
+
 ## Can four echoes identify where directional coupling helps?
 
 **Ranking sites by the predicted coupling strength makes the average log score gain positive in both Waterloo recordings.** The effect shrinks on a later 32-frame window. A simple relative variation ranking is competitive on Acq1.
