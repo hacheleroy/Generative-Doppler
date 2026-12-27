@@ -4,6 +4,34 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Does the direction of motion help predict the spectrum?
+
+**Keeping the four steered views separate reveals a directional effect at high-power sites.** The effect survives a temporal split between the two prediction targets. Across the full grid, coupling slightly worsens the score in both recordings.
+
+![Compounded and directional log score gains with shared or disjoint target echoes](results/generative/directional.png)
+
+| Gain over zero coupling, nats per view spectrum ↑ | Acq0 | Acq1 |
+|---|---:|---:|
+| Same 28 target echoes, high power | +0.1782 | +0.1685 |
+| Disjoint targets, high power | +0.0466 | +0.0902 |
+| Disjoint, reversed lateral sign, high power | −0.0729 | −0.0061 |
+| Disjoint, fit on the other acquisition, high power | +0.0396 | +0.0704 |
+| Disjoint, all 275 sites, local fit | −0.0079 | −0.0141 |
+
+**Model.** From four echoes, draw a Gaussian velocity and conditional Gaussian log power ratios per view. A cosine centered on the phase increment predicted by the transmit and receive geometry shifts each spectrum. We subtract its analytic expectation under the predicted velocity distribution. The velocity marginal stays fixed. We fit a nonnegative strength per training quartile of observed temporal variation. Scoring uses joint log density divided by four. For the earlier compounded neural mixture, averaging the projections loses lateral sign and gives gains of −0.042 and 0.000 nats per packet.
+
+**Controls.** The local fit uses 550 earlier left-side packets per acquisition. On the later right-side sites, frames 64–67 supply inputs. The stricter test uses 68–83 for the high-pass velocity proxy and 84–95 for spectra. The 42 highest-power sites per file come from the supplied index-64 map only at evaluation. The subset is exploratory. Both targets come from the same recording, and the sites are spatially correlated. This tests dependence in two acquisitions. It establishes neither better velocity accuracy nor device independence.
+
+[Compounded model](phase_coupling.py) · [Compounded results](results/generative/phase_coupling.json) · [Directional sampler](directional.py) · [Scores](results/generative/directional.json)
+
+Use the Waterloo IQ, beam and map caches described below.
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+python phase_coupling.py ../mouse-cache
+python directional.py ../mouse-cache
+```
+
 ## Should velocity and spectral power share a latent variable?
 
 **On both Waterloo carotid acquisitions, tying velocity and spectrum to a single mixture component hurts predictive log score.** A mixture with weaker dependence nearly matches the product of its marginals. The previous ridge estimator remains more accurate against the supplied velocity maps.
