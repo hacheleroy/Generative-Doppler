@@ -4,6 +4,36 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Should velocity and spectral power share a latent variable?
+
+**On both Waterloo carotid acquisitions, tying velocity and spectrum to a single mixture component hurts predictive log score.** A mixture with weaker dependence nearly matches the product of its marginals. The previous ridge estimator remains more accurate against the supplied velocity maps.
+
+![Score relative to independent marginals, positive power CRPS and vector RMSE on two recordings](results/generative/joint_waterloo.png)
+
+| Local fit, five seeds | Acq0 | Acq1 |
+|---|---:|---:|
+| Joint log score gain over product (nats per packet) ↑ | −0.367 | −0.929 |
+| Gain after calibrating dependence ↑ | −0.002 | +0.003 |
+| Positive power CRPS ↓ | 0.0576 | 0.0689 |
+| Joint vector RMSE on 42 sites (m/s) ↓ | 0.142 | 0.075 |
+| Transfer RMSE on 42 sites (m/s) ↓ | 0.161 | 0.101 |
+| Earlier local ridge RMSE (m/s) ↓ | 0.132 | 0.068 |
+| Joint vector RMSE on all 275 sites (m/s) ↓ | 0.507 | 0.453 |
+
+**What is generated?** Four echoes from four steered views condition a neural mixture of four diagonal Gaussians. A shared component generates two velocity coordinates and 26 orthogonal log ratios for the 27 non-DC powers. Training targets come from the following 28 echoes. We compute a high-pass least-squares velocity proxy from the four views and the spectrum from compounded IQ. The product control keeps exactly the same marginals and samples the two component indices independently. Its log score uses the same coordinates. For each seed, cross-validation exchanges the two earlier 32-frame blocks to choose a convex blend of joint and product densities. Average joint weights are 0.096 and 0.100. Crosses in A show the blended score gain.
+
+**Evaluation.** We reuse the left/right and early/late split below. A local fit uses 550 earlier packets in the same recording. Transfer uses only those packets from the other file. Each test has 275 sites, four observed frames (64–67) and 28 withheld frames (68–95). Scores average five fits with 256 draws per packet for interval and CRPS estimates. Dots indicate initializations, not independent subjects. The architecture and inputs differ from the earlier spectrum-only model.
+
+The supplied index-64 maps and power ranking only enter evaluation. The top 15% of reference power selects 42 sites per file. These maps share the underlying RF. On Acq1, axial 90% intervals cover only 61.9% of selected map values. The joint model targets a noisy proxy, and the two acquisitions do not establish cross-device generalization.
+
+[Joint sampler and scoring](joint_waterloo.py) · [Per-seed results](results/generative/joint_waterloo.json)
+
+After preparing the Waterloo IQ, steered beams and reference caches below, run
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python joint_waterloo.py ../mouse-cache
+```
+
 ## Can earlier IQ calibrate a four-echo forecast?
 
 **On two Waterloo recordings, adapting from earlier IQ reduced spectral CRPS from 0.1574 to 0.1098.** The same procedure undercovered mouse 19. A separate vector experiment evaluates agreement with the Waterloo processing pipeline.
