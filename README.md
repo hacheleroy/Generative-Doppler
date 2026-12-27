@@ -4,6 +4,46 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can earlier IQ calibrate a four-echo forecast?
+
+**On two Waterloo recordings, adapting from earlier IQ reduced spectral CRPS from 0.1574 to 0.1098.** The same procedure undercovered mouse 19. A separate vector experiment evaluates agreement with the Waterloo processing pipeline.
+
+![Spectral forecasts on unseen positions and vector comparisons on Waterloo carotid data](results/generative/online.png)
+
+**Self-supervised split.** The same adapter sees no scanner identifier, metadata or velocity map. It learns location and spread from 550 packets on the leftmost 11 grid columns in frames 0–63. The test uses 275 packets on the rightmost 11 columns starting at frame 64, leaving three columns unused. Four observations predict the positive-frequency fraction of the next 28 echoes. The support and test sets differ in time and space within a recording. Beamforming still uses acquisition geometry. Earlier complete packets are required.
+
+| Spectral forecast | Frozen CRPS ↓ | Previous Half ↓ | Local ↓ | Local coverage at 90% |
+|---|---:|---:|---:|---:|
+| ULMShare 17–19 | 0.1263 | 0.1068 | 0.1096 | 84.4% |
+| Waterloo Acq0–1 | 0.1574 | 0.1169 | 0.1098 | 91.7% |
+
+The average absolute coverage gap over 50%, 80% and 90% falls from 13.23 to 3.94 percentage points at Waterloo. On mouse 19, local coverage at 90% is only 70.8%. We average three seeds per file. These few correlated recordings cannot establish device independence.
+
+**Vector check.** Two transmit angles and two receive views yield four phase lags. Short uses mean subtraction over frames 64–67 and least squares. Local fits a separate ridge regression of short lag features to 64-frame high-pass estimates on the earlier left-hand support. Mean predicts a constant support velocity. Long uses frames 32–95. No supplied map enters a fit. The vector regression is independent of the generative spectrum model.
+
+| Vector RMSE (m/s) ↓ | Zero | Mean | Short | Local | Long |
+|---|---:|---:|---:|---:|---:|
+| Acq0 | 0.460 | 0.227 | 0.385 | 0.132 | 0.035 |
+| Acq1 | 0.366 | 0.144 | 0.279 | 0.068 | 0.039 |
+
+We interpolate the two stored velocity components at index 64 on the physical test grid. The highest 15% of reference power selects 42 sites per file for scoring only. The lateral component dominates. At indices 32 and 80 the ordering is unchanged. The maps are overlapping multi-angle estimates derived from the same RF. Agreement with them cannot establish absolute velocity accuracy, timing alignment or generalization to new subjects.
+
+[Forecast metrics](results/generative/online.json) · [Vector components and timing controls](results/generative/vectors.json) · [Waterloo carotid, Hsu and LITMUS, CC BY 4.0](https://huggingface.co/datasets/nvidia/Open-H-RF/tree/main/waterloo-carotid)
+
+Prepare the same caches as in the external experiment below. Additional range reads obtain reference maps. Keep raw and beamformed data local.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python online_spectrum.py ../packet-cache ../mouse-cache
+export PYTHONPATH=../SB-ULM-tracking/src
+python water_beams.py ../mouse-cache
+for k in Acq0 Acq1
+do
+    python water_maps.py ../mouse-cache "$k"
+done
+python water_vectors.py ../mouse-cache
+```
+
 ## Does calibration transfer to another scanner?
 
 **A calibration penalty helps on three new mice on average but loses coverage on two human carotid recordings.** The earlier half-spread rule has the lowest mean CRPS in both groups. This external check changes anatomy, contrast, probe, acquisition and reconstruction together, so it cannot isolate a scanner effect.
