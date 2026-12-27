@@ -4,6 +4,37 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can four echoes adapt a predictive distribution to a new recording?
+
+**A learned adjustment improved the positive-frequency power forecast on all eight test recordings.** Applying half the predicted change in log spread reduced mean CRPS by 14.4% on the original six recordings and 15.1% on two additional recordings. Calibration at individual coverage levels remains variable.
+
+![CRPS, 90% coverage and interval score by mouse and acquisition](results/generative/spread_control.png)
+
+| Six recordings, mice 14–16 | CRPS ↓ | Energy ↓ | 90% coverage | 90% interval score ↓ |
+|---|---:|---:|---:|---:|
+| Frozen flow | 0.1272 | 0.3355 | 91.6% | 0.841 |
+| Shift only | 0.1106 | 0.3266 | 95.6% | 0.798 |
+| Half log spread change | 0.1088 | 0.3261 | 91.3% | 0.784 |
+| Full adjustment | 0.1098 | 0.3262 | 84.5% | 0.840 |
+
+**Training.** The frozen normalizing flow sees four IQ samples and generates 96 spectra for echoes 5–32. On recordings from mice 11–13, we train a linear adjustment of logit location and log spread from normalized complex lag correlations and coherent power. We minimize the continuous ranked probability score (CRPS) of the positive-frequency fraction. Each draw keeps relative power within the two frequency bands. The energy score evaluates the whole spectrum. All target-side inputs come from the four observed echoes. The spatial variant also sees simultaneous prefixes in a 5 × 5 neighborhood. It gave CRPS 0.1104 and coverage 83.2%.
+
+**Spread control.** After seeing undercoverage with the full fit, we tried retaining its shift while scaling the change in log spread by zero or one half. On two further ULMShare recordings (mouse 16, acquisitions 3 and 4, right of the dotted line), the half adjustment reduced CRPS from 0.1394 to 0.1184 and the interval score from 0.914 to 0.849. Mean coverage was 88.8%, with 94.5% and 83.1% on the individual recordings. Across the original six, mean absolute calibration error over the 50%, 80% and 90% levels increased from 6.71 to 8.39 percentage points. Better forecasts can still be miscalibrated.
+
+Each recording contributes 1,875 correlated packets. We average three model initializations. The two later recordings come from a previously tested mouse. These tests address spectral power including tissue contributions and leave blood velocity unvalidated.
+
+[Adapter and spatial control](results/generative/prefix_adapter.json) · [Spatial figure](results/generative/prefix_adapter.png) · [Per-recording scores](results/generative/spread_control.json)
+
+Use the acquisition dependencies and caches in the next section, including the sibling ULM repository.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+PYTHONPATH=../SB-ULM-tracking/src python later_iq.py ../mouse-cache
+python -m unittest test_prefix_adapter
+python prefix_adapter.py ../packet-cache ../mouse-cache
+python spread_control.py ../packet-cache ../mouse-cache
+```
+
 ## Does calibration hold up on a second recording?
 
 **Average coverage hid a failure on one animal.** For a nominal 90% interval, the frozen flow covered 90.5% on average across three second recordings but only 83.8% on mouse 15. Transferring a correction from mice 11 and 12 reduced coverage on that mouse to 74.7%. Using its own first recording brought coverage to 86.0%.
