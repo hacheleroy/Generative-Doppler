@@ -4,6 +4,35 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can four echoes distinguish a moving component from background?
+
+**The joint model separates baseline and bolus clips best in the 2 mm tube.** It struggles to extract the actual moving signal. Subtracting the four-echo mean gives lower error at all eight tested combinations of tube and injected power.
+
+![Fraction of packets with flow probability above one half, errors for known added signals and posterior draws for one packet](results/generative/latent_flow.png)
+
+| Resolve Stroke | Packets | P(flow) > 0.5 | Gain vs background | Gain vs fixed prior | Forecast error ratio |
+|---|---:|---:|---:|---:|---:|
+| 4 mm baseline | 1,060 | 0.66% | −0.003 | +0.003 | 1.100 |
+| 4 mm bolus | 1,060 | 10.66% | +1.242 | +0.083 | 0.869 |
+| 2 mm baseline | 436 | 0.46% | −0.003 | +0.001 | 1.027 |
+| 2 mm bolus | 436 | 77.29% | +1.191 | −0.163 | 1.086 |
+
+**Model.** Each 16-echo complex path is the sum of a background (tissue plus noise) and a rotating autoregressive component. A no-flow hypothesis competes with 238 combinations of variance share, phase and coherence. We estimate the background covariance from baseline packets. Fifty EM iterations learn the prior weights across four groups with equal group weights and 1% shrinkage to the fixed prior. The fixed prior splits mass equally between absence and all moving hypotheses combined. We integrate a common power scale with density proportional to its inverse. Conditional draws share a Gaussian correction so that the components sum to all four observed echoes. Panel C shows posterior means and central 90% intervals from 512 draws for the first 4 mm bolus test packet.
+
+**Split.** In the [Resolve Stroke phantom](#does-staggered-timing-work-on-measured-signals), use columns 0–43 of each tube section and frames 0–63 and 16000–16063 for training (3,008 packets). Test columns 52–95 at frames 80–143 and 18080–18143. Four input echoes predict the twelve remaining echoes. Gains are conditional log density differences in nats per hidden complex echo. The error ratio compares the posterior mean with repeating the prefix mean. A value below one favors the model.
+
+**Specificity.** Using the nonzero-component probability to rank bolus versus baseline gives AUC 0.742 and 0.977 in the 4 and 2 mm tubes. Relative temporal variance gives 0.700 and 0.970. Training only on the opposite tube gives 0.649 and 0.974. In the first transfer, every packet exceeds 0.5, including every baseline packet. Reversing the fitted phase weights costs 0.330 nats in the 4 mm bolus but improves the 2 mm score by 0.060. The clips have correlated sites and a common acquisition. Their labels indicate acquisition time, not independent blood truth.
+
+**Separation check.** Add an off-grid rotating signal to each measured baseline packet at −30, −20, −10 or 0 dB relative to its mean power. At −10 dB, four-echo flow NMSE is 0.442 and 0.356 for the joint estimate versus 0.291 and 0.269 for mean subtraction. Forecasting gains do not establish component recovery.
+
+[Model and conditional draws](latent_flow.py) · [Weights, controls and detailed results](results/generative/latent_flow.json)
+
+With the Resolve Stroke range cache described below, run
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python latent_flow.py cache
+```
+
 ## Does a continuous coupling weight transfer to another probe?
 
 **A mixture learned from four echoes beats a constant mixture on both Waterloo recordings and both Resolve Stroke tubes.** In the 2 mm tube, always applying the coupled model scores slightly higher. A positive gain on the baseline clip cautions against interpreting the weight as a blood-flow probability.
