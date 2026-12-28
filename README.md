@@ -4,6 +4,37 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can four echoes recover the velocity at the wall?
+
+**The spatial network improves near-wall velocity over the pixel network in controlled injections.** The same ranking holds on a rotating disk, where conventional spatial pooling gives the lowest rim error. No independent flow meter or optical velocity field is available in these data.
+
+![Regional velocity errors under controlled injections and on the rotating disk](results/generative/wall_velocity.png)
+
+| Mean axial RMSE (m/s) | Raw | Pixel | Patch | Adaptive | Pooled lag | Clean |
+|---|---:|---:|---:|---:|---:|---:|
+| Parabolic, interior | 0.280 | 0.058 | 0.046 | 0.046 | **0.033** | 0.032 |
+| Parabolic, edge | 0.172 | 0.122 | **0.097** | 0.102 | 0.147 | 0.038 |
+| Reversal, interior | 0.155 | 0.196 | **0.146** | 0.146 | 0.173 | 0.075 |
+| Reversal, edge | 0.157 | 0.141 | 0.124 | **0.123** | 0.191 | 0.056 |
+| Disk, core | **0.070** | 0.150 | 0.089 | 0.111 | 0.106 | — |
+| Disk, rim | 0.082 | 0.109 | 0.072 | 0.089 | **0.064** | — |
+
+**Prescribed flow.** We freeze the predictors from the previous test. In each column of the Resolve Stroke mask the walls lie half a pixel beyond the segmented cells. For normalized depth r relative to the column midpoint and half-height, the imposed axial speed is 0.32(1−r²) m/s, multiplied by tanh(6r) for the reversal. A correlated complex field accumulates that phase at 4 kHz before a Gaussian spatial blur of 0.6 pixels. Clean applies lag one to this component alone. The target is the specified velocity before blurring. These are digital injections into measured backgrounds, with no simulation of scatterer advection. The JSON also includes an initial control using a single global width and fitted axis. The local profiles follow the changing mask width.
+
+We use columns 53 onward with a complete patch, frames 80–127 in 12 disjoint packets, both tubes and −20 and −10 dB injected power. The edge has at least one of eight neighbors outside the lumen. There are 110 edge and 143 interior sites in the 4 mm tube, 92 and 14 in the 2 mm tube. Each reported value averages the 48 regional RMSEs equally. On the reversing interior the Patch velocity improves over Pixel but complex signal NMSE worsens from 0.454 to 0.531.
+
+**Experimental cross-check.** We estimate rigid rotation using only PyMUST disk envelope frames 16–31, registering four pairs 12 frames apart by normalized correlation. The approximate center (column 47, row 41) and 10 mm radius come from image inspection. The estimate is 67.4 rad/s, with 64.7 and 66.9 rad/s on the two shorter subclips. We convert this to signed axial Doppler velocity and evaluate four nonoverlapping packets from frames 0–15. The core spans 0–8 mm and the rim 8–10 mm. This phase-free estimate uses separate frames of the same acquisition. Rigid motion does not reproduce blood and tissue motion at a vessel wall.
+
+[Experiment](wall_velocity.py) · [Velocity and registration tests](test_wall_velocity.py) · [All regional scores](results/generative/wall_velocity.json)
+
+Use the Resolve Stroke cache and PyMUST disk download below. Place disk.mat in the cache directory.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python wall_velocity.py cache
+python -m unittest test_wall_velocity
+```
+
 ## When should we trust the neighbors?
 
 **On two Waterloo recordings, the fixed spatial network beats pooled lag in 45 of 48 four-echo packets at high-power sites.** A learned mixture helps at simulated flow boundaries but trails the fixed spatial model on these recordings.
