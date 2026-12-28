@@ -4,6 +4,42 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Do the four-echo forecasts cover whole velocity paths?
+
+**A joint Student law improves the log score, but calibration still depends strongly on the excluded pump.** The previous Gaussian regime model retains the best path energy. We keep its conditional mean for every comparison.
+
+![Joint scores and ellipsoid coverage on Twente by excluded pump](results/generative/joint_paths.png)
+
+| Law | Joint NLL per observed component ↓ | Path energy (mm/s) ↓ | 80% ellipsoid coverage |
+|---|---:|---:|---:|
+| Regime Gaussian | 4.839 | 24.99 | 62.8% |
+| Student, diagonal scatter | 4.784 | 29.28 | 89.0% |
+| Student, full scatter | 4.373 | 28.14 | 83.3% |
+| Student, full scatter with radial calibration | 4.533 | 35.47 | 87.5% |
+
+**Generation.** One acoustic packet gives a mean and component scales for two velocity components at 0, 16, 64 and 128 ms at each site. A single 8-dimensional draw uses correlated Gaussian innovations and one shared inverse chi-square scale (six degrees of freedom). This links axes and times. The diagonal control retains the common tail scale. Spatial dependence between sites is outside this test.
+
+**Calibration.** In each outer fold, remove one pump from every fitting stage. Transfer the regime model in both directions between the two remaining pumps at 3.4 V. Use complete standardized optical residuals from the first three target windows to fit the scatter with 5% shrinkage toward identity. Use the other two target windows to rescale its 80th percentile squared Mahalanobis radius. Each direction has equal mass. The two directions reuse each other's training windows, so this is empirical calibration without a finite-sample coverage guarantee. The final regime means and scales use both training pumps.
+
+**Validation.** Evaluate the excluded pump at 7.1 V. Average over 12 windows with 2,676 overlapping site paths observed at two or more horizons. Integrate missing coordinates out of the density. Check each observed subvector against the appropriate chi-square or scaled F quantile. The energy comparison uses 128 Monte Carlo pairs and recomputes the Gaussian baseline with a common draw layout. The optical observations include measurement error. This is a within-device comparison.
+
+| Excluded pump | Gaussian 80% | Full Student 80% | Recalibrated 80% | Complete paths |
+|---|---:|---:|---:|---:|
+| 80 V | 90.0% | 99.7% | 99.7% | 1,021 |
+| 120 V | 67.4% | 98.2% | 100.0% | 235 |
+| 160 V | 31.0% | 51.9% | 62.7% | 98 |
+
+Of the 1,354 fully observed paths, the full Student ellipsoid covers 1,316, including 60 of 98 at 160 V. Uneven optical visibility makes a pooled rate particularly misleading. The radial correction at 120 V multiplies scatter by 3.74 and worsens path energy to 49.22 mm/s. We would retain the Gaussian mean and report uncertainty per pump.
+
+[Code](joint_paths.py) · [Tests](test_joint_paths.py) · [Fold fits and scores](results/generative/joint_paths.json)
+
+Reuse the Twente caches and archived blood and regime fits.
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python joint_paths.py cache
+python -m unittest test_joint_paths
+```
+
 ## Can a mixture recognize an unfamiliar flow regime?
 
 **At 128 ms on Twente, adding transfer-error components improves marginal negative log likelihood from 5.011 to 4.870 nats and coverage from 73.9% to 78.9%.** This comes with wider intervals and higher vector error. The acoustic novelty score struggles to distinguish the slowest excluded pump from represented settings.
