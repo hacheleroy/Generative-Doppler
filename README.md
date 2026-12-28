@@ -4,6 +4,36 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Does the initial flow regime help forecast velocity?
+
+**On Twente, conditioning the transition law on four-echo decorrelation lowers the joint path energy score from 25.89 to 24.96 mm/s relative to constant velocity.** Most of the gain survives when coefficients are held fixed over the forecast. At the fastest excluded setting, uncertainty remains underestimated.
+
+![Lateral drift at three decorrelation levels and changes in velocity error and energy score relative to static prediction](results/generative/regime_dynamics.png)
+
+| Excluded pump protocol | RMSE at 64 ms | RMSE at 128 ms | NLL at 128 ms | Path energy |
+|---|---:|---:|---:|---:|
+| Static | 39.41 | 39.87 | 5.971 | 25.89 |
+| Learned, previous stationary prior | 40.31 | 41.48 | 5.850 | 26.32 |
+| Clock, horizon only | 40.28 | 41.62 | 6.161 | 26.24 |
+| Shuffle, permuted training regimes | 40.73 | 42.60 | 6.237 | 26.49 |
+| Gate, regime only | 38.82 | 38.86 | 4.992 | 25.01 |
+| Regime, regime and horizon | 38.76 | 38.88 | 5.011 | 24.96 |
+
+**Transition law.** Use one minus mean lag-one coherence magnitude across 49 sites and two receive views as a continuous acoustic proxy for flow regime. Standardize on the training set and clip at two standard deviations. For each velocity axis, fit a Gaussian transition on site-centred, scaled optical velocities. Logistic persistence, additive drift and log innovation variance depend on the initial proxy, elapsed step and their interaction. Use penalized conditional likelihood on valid adjacent optical pairs from the first eight forecast origins per window. Propagate the full temporal covariance from the same four-echo posterior as the previous experiment. Only the initial acoustic packet enters each forecast.
+
+**Validation.** Fit at 3.4 V and score at 7.1 V with one pump setting excluded across both stages. The 12 evaluation windows contain 2,397 valid targets at 128 ms and 2,676 overlapping paths for the energy score. Mean current RMSE is 38.67 mm/s for all six models. Lower scores are better. RMSE and energy are in mm/s, marginal NLL in nats per component. The first panel uses the all-pump training fit. The other panels subtract the static score in each excluded setting.
+
+**Limits.** The joint score improves over Static at all three pump settings. At 128 ms the RMSE improvement comes from 80 V (28.29 to 23.94). The other settings worsen slightly (29.67 to 29.95 and 61.66 to 62.76). At 160 V the nominal 80% intervals cover only 58.3% and 57.5% of the two optical velocity components. The regime proxy also responds to changes in signal quality. There is no independent device validation here.
+
+[Code](regime_dynamics.py) · [Tests](test_regime_dynamics.py) · [Fitted coefficients and window scores](results/generative/regime_dynamics.json)
+
+Reuse the Twente IQ and optical caches and the archived initial distribution below.
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python regime_dynamics.py cache
+python -m unittest test_regime_dynamics
+```
+
 ## Can four echoes predict how the velocity evolves?
 
 **Learning temporal persistence improves the marginal density score at 128 ms on excluded pump settings. Holding the current estimate fixed gives lower velocity error and a better joint path score.** The distinction matters when forecasting a velocity trajectory from one packet.
