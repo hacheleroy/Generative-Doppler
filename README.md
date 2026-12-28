@@ -4,6 +4,35 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can a 16-echo teacher improve a four-echo velocity distribution?
+
+**Distillation reduces negative log likelihood on excluded pump settings from 10.36 to 6.21 nats per component. Vector error rises from 49.10 to 53.02 mm/s.** The new window covers pulses 640–703 at 7.1 V in the same three Twente recordings. Optical tracking retained 1,106 of 2,352 site-packets. Values average the three pump settings equally.
+
+![Vector errors by pump setting with and without that setting in training, and after centring each packet](results/generative/distilled_iq.png)
+
+| Model | Represented RMSE | Excluded RMSE | Excluded centred RMSE | Excluded NLL | Excluded 80% coverage by axis |
+|---|---:|---:|---:|---:|---:|
+| Position only | 48.51 | 62.04 | 33.28 | 7.12 | 45%, 69% |
+| Direct, four echoes | **45.09** | **49.10** | **32.67** | 10.36 | 19%, 47% |
+| Four to four | 45.17 | 49.70 | 33.12 | 8.98 | 27%, 55% |
+| Sixteen to four | 45.47 | 53.02 | 34.79 | **6.21** | 45%, 79% |
+| Teacher, sixteen echoes | 48.36 | 52.25 | 35.00 | 8.56 | 27%, 52% |
+
+**Protocol.** Train on pulses 0–127 at 3.4 V. Each network predicts a diagonal Gaussian velocity from position and local, spatially smoothed and field-averaged two-sector IQ correlations. The teacher also sees the enclosing 16-echo window, which can include future echoes. Use three seeds and match the first two moments per component. Each training packet receives soft targets from teachers fitted exclusively on the opposite 64-pulse half. Exclude the test pump from both stages for the transfer comparison.
+
+**Student.** Combine optical negative log likelihood on valid sites, including repeatability variance, with equally weighted forward KL from teacher to student on all sites. Only four consecutive echoes enter the student at inference. The tests perturb all other echoes and check every packet. The four-to-four control uses identical distillation with a short teacher.
+
+**Checks.** Centring subtracts the mean error over valid sites in each packet. All RMSEs are in mm/s. Shifting the student's IQ inputs by eight packets gives 53.07 mm/s on excluded settings. On earlier windows starting at 384 and 512, the direct model also beats long distillation (38.46 versus 43.06 and 33.76 versus 37.90). The better density score coexists with undercoverage and weak evidence for time-resolved local velocity. The windows share recordings, optical registration is approximate and neighbouring patches overlap.
+
+[Code](distilled_iq.py) · [Tests](test_distilled_iq.py) · [Per-window scores and optical counts](results/generative/distilled_iq.json)
+
+Use the six Twente files and sibling HDF5 reader credited below. Prepare the preceding packet process caches first.
+
+```bash
+PYTHONPATH=../SB-ULM-tracking/src OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python distilled_iq.py cache --prepare
+python -m unittest test_distilled_iq
+```
+
 ## Does training on several packets improve a four-echo prediction?
 
 **The fit detects temporal persistence, but the independent-packet IQ model predicts local velocity more accurately in both new windows.** We tested short pulses 384–447 and then 512–575 at 7.1 V on the three Twente pump settings. These are disjoint windows of the same recordings. Optical screening retained 1,382 and 1,137 of 2,352 site-packets respectively.
