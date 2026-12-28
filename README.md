@@ -4,6 +4,38 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Does a 64-echo teacher separate mean motion from local velocity?
+
+**A longer window reduces vector RMSE from 37.45 to 36.46 mm/s on excluded pump settings. Distilling its predictions into a four-echo model raises the error to 39.44 mm/s.** The direct four-echo fit remains the stronger short-input velocity estimator here.
+
+![Mean and local velocity errors and negative log likelihood across excluded pump settings](results/generative/ensemble64.png)
+
+| Excluded pump | Vector RMSE | Packet mean RMSE | Local RMSE | NLL |
+|---|---:|---:|---:|---:|
+| Position | 47.42 | 34.88 | 30.69 | **6.12** |
+| Four echoes | 37.45 | 20.11 | 30.54 | 6.56 |
+| 64 for the mean only | 37.56 | 20.62 | 30.54 | 6.51 |
+| Full 64 | **36.46** | **19.71** | **29.86** | 6.45 |
+| Shifted packet | 36.65 | 19.73 | 30.05 | 6.52 |
+| Distilled four | 39.44 | 23.11 | 30.96 | 6.50 |
+
+**Data.** Use five 64-pulse intervals per pump at 3.4 V (0–319) and four at 7.1 V (starts 384, 448, 512 and 640). This extends both the training set and evaluation of the previous experiment. Optical screening retained 4,789 of 9,408 site-packets. The new interval 448–511 alone gives 37.40, 36.47 and 39.59 mm/s for direct, teacher and student. The six recordings are the same Twente files as before. Neighbouring patches overlap and optical registration is approximate.
+
+**Separate fits.** Regress spatially centred optical velocities on position and IQ features, then estimate the packet offset after correcting for the fitted field on visible sites. Centre the predicted field over all 49 sites. Long-window correlations at lags 1, 2, 4, 8 and 16 use raw and temporally demeaned IQ. Hold out each training interval across pumps to select the two ridge penalties and estimate componentwise residual variances. Test predictions use no optical mask or pump label. Report RMSE in mm/s and Gaussian negative log likelihood in nats per observed component, averaging windows and pumps equally. Within each window, squared error decomposes into the squared mean error and centred error, weighted by valid site count.
+
+**Distillation.** For every training interval, refit and tune the teacher on the remaining intervals. Fit the short student on valid sites with equal weights on optical and soft targets, keeping the direct model's penalties. Match the second moment of the mixture of optical point targets and teacher Gaussians around the student's held-out training predictions. The same pump is excluded at every stage of a transfer fold.
+
+**Checks.** With all three settings represented, vector errors are 36.86, 35.51 and 37.94 mm/s. In the excluded comparison, shifting just the short packet by eight positions inside each 64-pulse window changes local error by only 0.20 mm/s. The long context survives the shift. Nominal 80% teacher intervals cover 73% and 71% by axis. At excluded 160 V the teacher NLL is 10.64. There is limited evidence for packet-specific dynamics or reliable uncertainty transfer.
+
+[Code](ensemble64.py) · [Tests](test_ensemble64.py) · [Window scores, variances and penalties](results/generative/ensemble64.json)
+
+Prepare the previous distillation caches first. The command below reads the additional Twente windows with the sibling reader credited below.
+
+```bash
+PYTHONPATH=../SB-ULM-tracking/src OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python ensemble64.py cache --prepare
+python -m unittest test_ensemble64
+```
+
 ## Can a 16-echo teacher improve a four-echo velocity distribution?
 
 **Distillation reduces negative log likelihood on excluded pump settings from 10.36 to 6.21 nats per component. Vector error rises from 49.10 to 53.02 mm/s.** The new window covers pulses 640–703 at 7.1 V in the same three Twente recordings. Optical tracking retained 1,106 of 2,352 site-packets. Values average the three pump settings equally.
