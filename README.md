@@ -4,6 +4,40 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can a hierarchical model predict measured blood and tissue motion?
+
+**On two Waterloo carotid recordings, four observations predict the next complex echo better than repeating the last sample.** Vector agreement with the supplied estimates depends on the acquisition. Sharing velocity across a patch helps more at high power than learning a prior from the other recording.
+
+![Vector agreement at high power and over the full field, with next-echo prediction on two recordings](results/generative/hierarchical_iq.png)
+
+| Model | High-power vector RMSE, Acq0 / Acq1 (m/s) | All sites (m/s) | Next echo error ratio |
+|---|---:|---:|---:|
+| Previous Patch | 0.148 / 0.110 | 0.539 / 0.432 | — |
+| Tissue fixed at zero | 0.166 / 0.091 | 0.516 / 0.422 | 0.948 / 1.009 |
+| Pixel alone | 0.246 / 0.173 | 0.567 / 0.466 | 0.837 / 0.715 |
+| Share tissue only | 0.236 / 0.168 | 0.565 / 0.464 | 0.838 / 0.731 |
+| Share both velocities | 0.166 / 0.088 | 0.516 / 0.425 | 0.839 / 0.734 |
+| Share both + learned prior | 0.178 / 0.101 | 0.513 / 0.423 | 0.844 / 0.737 |
+| Learned, four single-angle emissions | 0.218 / 0.142 | 0.515 / 0.424 | 0.818 / 0.725 |
+
+**Acquisition count.** The last row uses only four repeats of the first transmit angle and two receive views. The repeats are interleaved with unused emissions. The other rows use four consecutive frames, two transmit angles per frame and two receive views per angle, hence eight physical firings. No fifth sample enters the inference. The velocity comparison uses 24 disjoint packets per recording and estimated maps at the first frame of each packet. The top 80 of 529 sites by reference power are selected for scoring only. The IQ forecast uses 23 packets per recording with an available next frame. We average per-packet ratios of error norm to persistence error norm over all interior sites.
+
+**Model.** A 3×3 patch shares latent axial tissue motion and a blood velocity vector. Each site has its own blood-to-tissue power ratio. Given these variables, the four echoes per view are a sum of complex Gaussian autoregressive processes with phase slopes set by the steering matrix. We integrate unknown view power with an inverse-scale prior. The posterior enumerates seven tissue speeds, 91 blood vectors and four power ratios. The conditional blood sampler draws a latent state, an inverse-gamma scale and a complex Gaussian realization. The learned joint velocity prior uses 12 expectation-maximization updates on spaced pixels of the other recording with no map labels. Shared uses a uniform prior.
+
+**Exploratory adjustment.** The initial ±24 mm/s tissue grid with 12 mm/s spacing collapsed onto zero motion. Its learned forecast ratios were 1.395 and 1.684. After inspecting both recordings we narrowed the grid to ±3 mm/s at 1 mm/s spacing and reduced assumed noise, tissue decorrelation and minimum blood power. The JSON retains that first run. Hyperparameter choices therefore need independent replication. The two recordings share hardware. The velocity maps are ultrasound estimates, and success at forecasting the mixture does not establish recovery of isolated blood.
+
+[Model and sampler](hierarchical_iq.py) · [Likelihood and sampling checks](test_hierarchical_iq.py) · [All packets, priors and first run](results/generative/hierarchical_iq.json)
+
+Use the Waterloo beam caches and sibling tracking repository described below. Run the controls first to generate the two intermediate files for the comparison.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+python hierarchical_iq.py cache --coarse
+python hierarchical_iq.py cache --single
+python hierarchical_iq.py cache
+python -m unittest test_hierarchical_iq
+```
+
 ## What does joint motion supervision add on four echoes?
 
 **Training on advected scatterers greatly reduces the blood signal error near moving walls.** The extra gain from supervising motion is small. A faster wall still defeats both new networks.
