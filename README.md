@@ -4,6 +4,40 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can neighboring pixels help separate flow in four echoes?
+
+**A spatial model trained on a phantom reduces mean vector RMSE from 0.199 to 0.124 m/s on high-power sites in two Waterloo recordings.** It also beats simple spatial pooling (0.151 m/s). The improvement depends on neighboring pixels sharing similar dynamics.
+
+![Four-echo separation on controlled injections and vector transfer to Waterloo](results/generative/spatial_flow.png)
+
+| Mean of four vector RMSEs (m/s) | Pixel | Patch | Shuffled | Pooled lag | 64 echoes | Zero |
+|---|---:|---:|---:|---:|---:|---:|
+| High power, 80 sites per frame | 0.199 | **0.124** | 0.237 | 0.151 | 0.045 | 0.424 |
+| All 529 interior sites | 0.545 | **0.492** | 0.512 | 0.520 | 0.524 | 0.517 |
+
+**Training.** We use 1,440 four-echo 3 × 3 patches from Resolve Stroke SN2652 (256 elements, 2.03125 MHz). Centers fall in either tube, columns below 43, starting frames 0, 16, 32 and 48. We inject complex autoregressive signals with independent innovations, shared phase increment within ±0.9π and lag coherence 0.82 to 0.97. Power ranges from −30 to 0 dB relative to each patch, with 20% unmodified examples in expectation. Two networks learn the central complex Gaussian mean correction to temporal demeaning and diagonal variance. Both see the normalized central trace and a 4 × 4 temporal covariance, computed from the center alone or all nine pixels. We match initialization and batches and average the predicted means over three seeds.
+
+**Controlled tests.** Columns 53 onward at frames 80, 96, 112 and 128 give 1,012 and 424 packets per condition. With shared dynamics, the patch beats the pixel, mean subtraction and local rank-one SVD removal in all eight tube/power settings. At −10 dB, pixel to patch NMSE drops from 0.162 to 0.142 (4 mm) and 0.195 to 0.163 (2 mm). With identical central injections but independent dynamics in the surrounding pixels, patch errors rise to 0.475 and 0.460. The pixel wins all eight comparisons in this control.
+
+**Unmodified phantom.** Ranking bolus (+18,000 frames) against baseline by estimated relative flow power gives pixel AUCs of 0.728 and 0.976, versus 0.857 and 0.996 with neighbors. Shuffling surroundings within each clip gives 0.885 and 0.997. Mixing both clips before shuffling gives 0.708 and 0.966. Clip context can explain this gain without local specificity.
+
+**Frozen transfer.** On Waterloo-carotid Acq0 and Acq1 (L14-5, 128 elements, 5 MHz) we separate four views independently and invert their lag-one phases using the steering matrix. At frames 64 and 80 we compare with the supplied estimated vector fields. The top 15% by reference power are selected only for evaluation (called lumen in JSON, without anatomical segmentation). Pooled lag sums local lag products after demeaning. The 64-echo control uses frames 32–95. These overlapping data and estimated maps support a limited cross-probe comparison. They cannot establish accuracy against true flow or generalization to arbitrary scanners.
+
+[Model](spatial_flow.py) · [Checks](test_spatial_flow.py) · [Per-recording results](results/generative/spatial_flow.json)
+
+Use the Resolve Stroke cache and sibling SB-ULM-tracking source described below. The Waterloo scripts read public Open-H-RF ranges.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+python water_beams.py cache
+for k in Acq0 Acq1
+do
+    python water_maps.py cache "$k"
+done
+python spatial_flow.py cache
+python -m unittest test_spatial_flow
+```
+
 ## Can training on known signals improve flow separation?
 
 **The supervised model beats the previous joint model on all 16 injection tests.** Subtracting the four-echo mean still wins 10 of 16. On untouched Resolve Stroke recordings, relative temporal variance ranks bolus versus baseline better than the pooled separator in both tubes.
