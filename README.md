@@ -4,6 +4,35 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Does training on several packets improve a four-echo prediction?
+
+**The fit detects temporal persistence, but the independent-packet IQ model predicts local velocity more accurately in both new windows.** We tested short pulses 384–447 and then 512–575 at 7.1 V on the three Twente pump settings. These are disjoint windows of the same recordings. Optical screening retained 1,382 and 1,137 of 2,352 site-packets respectively.
+
+![Centred errors by pump voltage and nominal 80 percent coverage for the first new window](results/generative/packet_process.png)
+
+| Centred RMSE (mm/s) | Known, 384 | Excluded, 384 | Known, 512 | Excluded, 512 |
+|---|---:|---:|---:|---:|
+| Uniform field | 29.48 | 29.48 | 34.36 | 34.36 |
+| Spatial coordinates only | **24.87** | **25.94** | **28.50** | 30.58 |
+| Independent IQ | 27.31 | 27.07 | 28.53 | **28.34** |
+| Joint IQ | 29.29 | 28.12 | 34.12 | 32.88 |
+| Shuffled training packets | 27.76 | 27.29 | 31.31 | 29.68 |
+
+**Training.** Use 32 consecutive four-echo packets per 3.4 V recording (pulses 0–127). Group them in disjoint sets of four, with no blocks crossing recordings. Given IQ features, model each velocity component as a Gaussian field with a linear mean and separable residual covariance. Temporal correlations at packet lag d are φ to the power d. Spatial covariance mixes a 5 mm Gaussian kernel and an independent term. Project the optical repeatability variance and field covariance into within-packet contrasts. Integrate the Gaussian regression weights analytically and select the variance, spatial mix, φ and prior precision by training marginal likelihood. The IID control fixes φ at zero. Shuffling changes the order within each training recording.
+
+**Inference.** The prediction function takes a single 49-site field computed from four echoes. It marginalizes the other packets and includes coefficient uncertainty. The sampler draws centred fields without camera inputs. Optical data define the scoring support, target and observation variance. The figure shows the first new window. Columns in the table average equally over pumps, either represented in training or omitted one at a time.
+
+**Controls.** With all settings present, the joint model selects φ = 0.90 versus 0.50 after shuffling. Offsetting IQ by eight packets changes its first-window RMSE from 29.29 to 29.25. With excluded settings, nominal 80% intervals average 78.8% coverage but range from 38.1% to 99.9%. At excluded 160 V they cover 38.1% and 48.1% in the two windows. Independent IQ also has lower excluded-pump negative log likelihood in both windows (4.33 and 4.44 versus 4.44 and 4.66 nats per scalar contrast). The temporal fit can explain recurring variation without making it recoverable from a single packet. Registration and optical selection limitations below still apply.
+
+[Code](packet_process.py) · [Tests](test_packet_process.py) · [Scores, fitted parameters and draw dispersion](results/generative/packet_process.json)
+
+Use the six Twente files and sibling source credited below. Prepare the earlier flow residual caches first for pulses 0–63 and the previous 256–319 comparison.
+
+```bash
+PYTHONPATH=../SB-ULM-tracking/src OPENBLAS_NUM_THREADS=1 python packet_process.py cache --prepare
+python -m unittest test_packet_process
+```
+
 ## Can four echoes predict fluctuations around the packet mean?
 
 **The small improvement at familiar pump settings depends on the time window. A uniform field remains more reliable when the target pump setting is excluded.** We reused the six registered Twente recordings credited below and added short pulses 256–319 at 7.1 V as a fresh window. These are repeated measurements on the same apparatus.
