@@ -4,6 +4,38 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can a mixture recognize an unfamiliar flow regime?
+
+**At 128 ms on Twente, adding transfer-error components improves marginal negative log likelihood from 5.011 to 4.870 nats and coverage from 73.9% to 78.9%.** This comes with wider intervals and higher vector error. The acoustic novelty score struggles to distinguish the slowest excluded pump from represented settings.
+
+![Acoustic flags on excluded and represented pumps, marginal coverage and negative log likelihood](results/generative/mixture_shift.png)
+
+| Model at 128 ms | RMSE (mm/s) | NLL | Coverage of 80% intervals | Mean width (mm/s) |
+|---|---:|---:|---:|---:|
+| Direct mixture | 44.04 | 5.794 | 67.4% | 51.13 |
+| Global rescaling | 44.04 | 5.119 | 90.5% | 181.56 |
+| Shift-dependent rescaling | 44.04 | 6.964 | 72.6% | 71.66 |
+| Previous regime model | 38.88 | 5.011 | 73.9% | 52.14 |
+| Residual mixture | 42.06 | 4.870 | 78.9% | 77.94 |
+| Gaussian with residual mixture moments | 42.06 | 5.071 | 81.2% | 91.13 |
+
+**Novelty.** Average lag-one real, imaginary and magnitude features over two receive views and 49 sites in one four-echo packet. Divide the fifth-neighbour distance in standardized feature space by the training 95th percentile computed with the query interval excluded. Flag ratios above one. Withhold an entire pump from fitting at 3.4 V. Compare all 64 packets from that pump against 128 from the other pumps at the same 7.1 V test voltage, without requiring optical visibility. AUROC is 0.516, 0.678 and 0.785 for excluded 80, 120 and 160 V. Respective false alarm rates are 28%, 54% and 40%. The score detects acoustic changes imperfectly and cannot identify the cause of a shift.
+
+**Direct mixture.** Fit a three-component joint Gaussian mixture to global and local acoustic features, position and two optical velocities for each horizon. Condition on the acoustic features and position. Global and Shift learn per-axis component widths by swapping the two training pumps for calibration. Shift also allows width to increase with log excess distance. The raw mixture has multiple resolved lateral peaks in only 0.26% of cases at 128 ms.
+
+**Residual mixture.** Keep the previous regime forecast as the central component. In each direction of transfer between training pumps, learn the first two moments of standardized forecast errors. Use the resulting two Gaussian alternatives with equal shares of total mass clipped from 1−1/d to [0, 0.8] for novelty ratio d. This second design is exploratory and uses the same test protocol. We count gridded local density maxima above 10% of the highest peak. Multiple lateral peaks occur in 7.8% of forecasts at 128 ms, concentrated at 160 V. The moment-matched Gaussian controls for mean and variance.
+
+**Limits.** Use the same 12 test windows and 2,397 valid optical targets at 128 ms. Average scores over windows and marginal calibration over axes. At 160 V coverage rises from 57.9% to 67.0%. At 120 V vector RMSE rises from 29.95 to 40.97 mm/s. At the current packet the residual mixture improves NLL from 5.940 to 5.127 but increases RMSE from 38.67 to 41.62 mm/s. The reported mixtures describe per-horizon velocity marginals. They do not establish joint path calibration or device transfer.
+
+[Code](mixture_shift.py) · [Tests](test_mixture_shift.py) · [Novelty scores, calibration and per-window diagnostics](results/generative/mixture_shift.json)
+
+Reuse the optical and IQ caches, blood dynamics and regime fits below.
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python mixture_shift.py cache
+python -m unittest test_mixture_shift
+```
+
 ## Does the initial flow regime help forecast velocity?
 
 **On Twente, conditioning the transition law on four-echo decorrelation lowers the joint path energy score from 25.89 to 24.96 mm/s relative to constant velocity.** Most of the gain survives when coefficients are held fixed over the forecast. At the fastest excluded setting, uncertainty remains underestimated.
