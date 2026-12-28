@@ -4,6 +4,37 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can optical supervision recover the local velocity field?
+
+**The neural mixture improves the mean vector error at familiar pump settings. Its advantage disappears when we remove each packet's mean velocity.** The experiment uses synchronized short-pulse RF and camera windows from all six [Twente recordings](https://huggingface.co/datasets/nvidia/Open-H-RF/tree/main/twente-vortexflow) (Zorgdrager, Lajoinie, Versluis and the University of Twente Physics of Fluids Group, 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The figure shows derived estimates.
+
+![Optical registration, velocity errors by pump voltage and lateral interval coverage](results/generative/registered_flow.png)
+
+**Registration.** We fixed the transform using the first eight frames at 80 V pump and 3.4 V transmit. In the reoriented camera image, the lines y = 75 − 0.021x and y = 405 + 0.002x map to acoustic depths 59.8 and 92.08 mm by column. The cylinder anchors column 114 to the RF surface echo at (−46.6, 74.6) mm plus 3 mm radially. Lateral scale is 30 mm per 338 pixels. This places the 49 sites about 29 mm left of the probe axis (green in A). This is an approximate landmark fit. The grey sites show the +29 mm control.
+
+**Labels and model.** Four short pulses 4 ms apart give three optical increments. Average the valid 41-pixel template matches at each site (interior peak above 0.35). Beamform two receive sectors over a 3 × 3 grid per site. Use coordinates, local and packet-average IQ features at lags 1–3 and phase velocity. Three networks each fit three diagonal Gaussian components by maximum likelihood. An empirical alternative mixes the 64 nearest training labels with 15 mm/s kernel width. Neither uses camera images or pump voltage at inference.
+
+**Transfer.** Train on short pulses 0–63 at 3.4 V. After inspecting pulses 0–63 at 7.1 V and adding the empirical control, score 128–191 in those same 7.1 V files. Separately omit the target pump setting from training. The table averages vector RMSE (mm/s) equally over pump settings. Centring subtracts the mean of each field on matching sites within a packet.
+
+| Predictor | New transmit voltage | Centred | Also unseen pump | Centred |
+|---|---:|---:|---:|---:|
+| Lag phase | 87.73 | — | 87.73 | — |
+| Position only | 39.92 | 29.43 | 57.93 | 34.28 |
+| Neural mixture | 33.68 | 32.09 | 94.34 | 34.44 |
+| Empirical mixture | 34.24 | 31.82 | 47.15 | 28.71 |
+| Spatially uniform | — | 27.36 | — | 27.36 |
+
+Shifting the neural RF inputs by +29 mm or eight packets raises the familiar-setting error to 41.54 or 37.28. A −2 mm shift gives 32.99, so precise alignment remains unresolved. At unseen 80 V, nominal 80% lateral intervals cover 0% (neural) and 31.4% (empirical). Solid and dotted lines in F distinguish represented and excluded pump settings. Only 713, 211 and 246 of 784 site-packets per setting pass optical screening. Overlapping templates and repeated measurements limit independence. These are selected optical comparisons from one apparatus. Local flow reconstruction and interval calibration remain open.
+
+[Implementation](registered_flow.py) · [Tests](test_registered_flow.py) · [Early and late results](results/generative/registered_flow.json)
+
+Use the sibling tracking source and HDF5 dependencies described below.
+
+```bash
+PYTHONPATH=../SB-ULM-tracking/src OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python registered_flow.py cache --prepare
+python -m unittest test_registered_flow
+```
+
 ## Do four echoes transfer from carotid scans to a vortex phantom?
 
 **The frozen model predicts the fifth short pulse better than persistence in all 24 packets. Its lateral velocity has the wrong mean sign at two of three pump settings.** A lag-one estimate is closer to optical motion at all three settings.
