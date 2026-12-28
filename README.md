@@ -4,6 +4,42 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can a continuous regime learned from four echoes transfer to carotid flow?
+
+**The learned regime helps its own decoder, but a separately trained local control scores better on Twente.** On two Waterloo carotid recordings, a constant velocity learned on the opposite file beats the adapted predictions at high-power sites.
+
+![Twente joint likelihood and coverage, then Waterloo vector error for phase mapping, adaptation and a constant control](results/generative/latent_regime.png)
+
+| Twente model | Joint NLL ↓ | Path energy ↓ | RMSE at 128 ms ↓ | 80% path coverage |
+|---|---:|---:|---:|---:|
+| Local features and position | 4.480 | 29.40 | 45.10 | 54.0% |
+| Learned global regime | 4.525 | 30.20 | 46.40 | 51.7% |
+| Same model, regime clamped to zero | 4.637 | 32.00 | 46.42 | 57.6% |
+
+**Distribution.** For each packet we pool complex lag correlations at lags 1–3 in a 3 × 3 patch in two views. A neural encoder maps spatial means and standard deviations to one continuous coordinate in (−1, 1). Together with local features and normalized grid position, it conditions the mean and diagonal plus rank-two scatter of an eight-dimensional Student law with six degrees of freedom. Fit by masked likelihood across the two velocity axes at 0, 16, 64 and 128 ms. Pump, optical quality and future IQ do not enter inference. Clamping tests the decoder's use of the coordinate. The local model is retrained from scratch without it.
+
+**Twente.** Fit at 3.4 V using two pump settings and score at 7.1 V on the excluded one. Average the same 12 windows and 2,676 overlapping optical paths over three training seeds. Log scores are in nats per observed coordinate, errors and energy in mm/s. At the fastest excluded setting coverage falls to 25.4%. This latent variable cannot be interpreted as a calibrated flow meter.
+
+**External check.** Refit on all training pumps. Freeze weights and input scaling. Take four observations starting at frames 32, 64 and 80 in each Waterloo-carotid file, using the two outer views and a 25 × 25 grid. Compare only the current velocity marginal to supplied vector estimates. The devices and sampling intervals differ. Direct transfer keeps velocity units. Phase transfer maps the two nominal unwrapped phase increments using scanner geometry and corresponding normalized grid positions. This approximation cannot resolve alias orders.
+
+| High-power vector RMSE (mm/s) | Acq0 | Acq1 |
+|---|---:|---:|
+| Frozen direct | 436.23 | 350.94 |
+| Frozen phase mapping | 385.10 | 298.47 |
+| Phase mapping with opposite-file calibration | 189.01 | 53.32 |
+| Opposite-file constant mean | 181.63 | 49.99 |
+
+**Negative transfer.** The top 15% by map power per frame are used only for scoring. Frozen 80% ellipsoids cover zero high-power references. An exploratory correction adds mean residual and scatter learned on every site of the opposite acquisition. Coverage then reaches 100%, also attained by the constant control. On all sites the adjusted errors are 462.45 and 397.89 mm/s versus 459.51 and 396.84 for the constant. These maps are acoustic estimates. They do not validate absolute velocity or future paths on a second device.
+
+[Code](latent_regime.py) · [Tests](test_latent_regime.py) · [Seeds, windows and acquisition scores](results/generative/latent_regime.json)
+
+Reuse the Twente IQ and optical caches and both Waterloo beam and vector-map caches.
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python latent_regime.py cache
+python -m unittest test_latent_regime
+```
+
 ## Do the four-echo forecasts cover whole velocity paths?
 
 **A joint Student law improves the log score, but calibration still depends strongly on the excluded pump.** The previous Gaussian regime model retains the best path energy. We keep its conditional mean for every comparison.
