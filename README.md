@@ -4,6 +4,41 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## How much information do four echoes retain?
+
+**Longer context helps when velocity persists in a controlled model. On Twente, extending the window from four to 64 echoes changes vector error by only 0.26 mm/s on excluded pump settings and worsens the density score.** These are two different measurements of predictability.
+
+![Simulated state information and held-out Twente errors and scores across five echo counts](results/generative/echo_information.png)
+
+**Model experiment.** Draw a uniform radial state among 32 bins within one Doppler period. Each packet starts with an independent circular Gaussian IQ sample of unit variance. Three subsequent samples follow a complex AR(1) process with phase increment set by the state and innovation variance 1−ρ². The next packet keeps its state with probability r, otherwise redrawing uniformly. Compute each packet's exact posterior by forward and backward messages. Estimate mutual information as five bits minus mean posterior entropy over 4,096 sequences. Monte Carlo standard errors are below 0.007 bit.
+
+| Median training coherence | Four echoes, r = 0.8 | 64 echoes, r = 0.8 | 64 echoes, constant velocity |
+|---|---:|---:|---:|
+| 80 V, 0.927 | 2.80 | 4.05 | 4.91 |
+| 120 V, 0.616 | 1.20 | 2.23 | 3.52 |
+| 160 V, 0.318 | 0.39 | 1.00 | 2.26 |
+
+When every packet redraws its state, extra packets add zero information. For 4 ms spacing, 3.378 MHz, 1509.6 m/s and ±10° receive sectors, a 56.28 mm/s radial shift repeats the modeled phase. An unknown integer alias order independent of the wrapped state remains unresolved for any window length here. Only the coherence scale and geometry come from Twente. This model assumes one effective look, known coherence and no additional tissue component. The persistence probability is a scenario choice.
+
+**Optical validation.** Keep the same 4,789 valid site-packets, model dimension, lag set and five training folds for the voltage-transfer experiments. Include the target four-pulse packet at every width. Pool correlations over its enclosing disjoint window, using raw lags 1–3 and demeaned lags 1–2. Select mean and contrast penalties on training windows only. Longer windows can use future data. The feature set differs from the previous 64-echo teacher so that even four pulses support every lag.
+
+| Test protocol | Vector RMSE 4 → 64 | Centred RMSE 4 → 64 | Log score change, bits/component |
+|---|---:|---:|---:|
+| Pump represented, 3.4 → 7.1 V | 36.60 → 36.12 | 30.43 → 30.06 | +0.021 |
+| Pump excluded, 3.4 → 7.1 V | 36.78 → 36.52 | 30.22 → 30.33 | −0.289 |
+| Within 7.1 V, leave one window out | 37.35 → 40.47 | 29.32 → 30.87 | −0.084 |
+
+RMSE is in mm/s. Average each window and pump equally. The within-recording control trains on three other intervals across pumps. It shares recordings and has fewer training windows. Excluded 160 V accounts for most of the density loss. Cross-validated Gaussian log score changes can be negative and are specific to this estimator. They cannot establish an experimental information ceiling. Optical registration and selection limitations still apply.
+
+[Code](echo_information.py) · [Tests](test_echo_information.py) · [Posterior information, standard errors and window scores](results/generative/echo_information.json)
+
+Reuse the IQ and optical caches from the 64-echo teacher experiment.
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python echo_information.py cache
+python -m unittest test_echo_information
+```
+
 ## Does a 64-echo teacher separate mean motion from local velocity?
 
 **A longer window reduces vector RMSE from 37.45 to 36.46 mm/s on excluded pump settings. Distilling its predictions into a four-echo model raises the error to 39.44 mm/s.** The direct four-echo fit remains the stronger short-input velocity estimator here.
