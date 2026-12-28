@@ -4,6 +4,36 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## What does joint motion supervision add on four echoes?
+
+**Training on advected scatterers greatly reduces the blood signal error near moving walls.** The extra gain from supervising motion is small. A faster wall still defeats both new networks.
+
+![Blood reconstruction, velocity and coverage of the predicted marginal intervals](results/generative/joint_blood.png)
+
+| Within 0.35 mm of wall | Previous Patch | Blood only | Joint | Joint tissue RMSE | IQ coverage |
+|---|---:|---:|---:|---:|---:|
+| Fixed | 0.224 | 0.403 | 0.418 | 2.4 mm/s | 90.1% |
+| Moving at ±30 mm/s | 37.536 | 0.686 | 0.673 | 4.9 mm/s | 86.8% |
+| Shifted test at ±45 mm/s | — | 1.305 | 1.234 | 8.6 mm/s | 83.8% |
+
+The three model columns give complex blood NMSE. Predicting zero scores 1. Patch used injections into recorded backgrounds. Its training data and architecture both differ. Only Blood versus Joint isolates motion supervision.
+
+**Generative model.** A 3×3 patch of four echoes defines a pooled lag phase and an IQ reference. The network predicts a four-component Gaussian mixture over the residual axial tissue velocity and eight real coordinates of the central blood signal. Each component has diagonal covariance plus one shared latent factor. The sampler draws a mixture index, a shared normal and coordinate noise. The control minimizes the exact marginal blood loss with the same network, initial weights and training batches. Neither model receives coordinates, vessel geometry or true motion as input.
+
+**Test design.** Training uses 240 simulated packets (148,800 patches) with 2 and 4 mm diameters, parabolic and reversing flow and normal wall speeds of 0 or ±4–35 mm/s. We reuse the previous 96 test packets with independent scatterers. The extra 32 packets change diameter to 3 mm, wall speed to ±45 mm/s and the flow scale from 0.40 to 0.28 m/s together. Results average packet-level scores within each region. These are simulations with the same beamformer throughout.
+
+**Trade-offs.** Near moving walls, Joint improves axial tissue RMSE over pooled lag (4.9 versus 7.0 mm/s). Its blood velocity RMSE is 58.2 mm/s versus 57.6 for Blood and 49.1 for conventional pooling. Mean negative log density on normalized blood coordinates is 4.92 versus 4.86 for Blood. The nominal 90% equal-tailed intervals cover 83.7% of tissue speeds near moving walls and only 63.9% in the interior. IQ coverage averages the eight scalar coordinates in the data-defined phase frame. It does not measure simultaneous coverage. The modest NMSE improvement does not extend to every endpoint.
+
+[Density, sampling and experiment](joint_blood.py) · [Density and leakage checks](test_joint_blood.py) · [Packet scores and shifted test](results/generative/joint_blood.json)
+
+The previous Patch and pooling scores are read from the committed advected benchmark. No raw download is required for this simulation.
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python joint_blood.py
+python -m unittest test_joint_blood
+```
+
 ## Can a plausible velocity hide poor blood separation?
 
 **Yes. With moving walls, Patch reduces near-wall velocity error relative to Pixel, yet almost doubles the complex blood error.** Conventional pooling gives lower velocity error than either network for each of the eight seed averages in this setting.
