@@ -4,6 +4,43 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can training on known signals improve flow separation?
+
+**The supervised model beats the previous joint model on all 16 injection tests.** Subtracting the four-echo mean still wins 10 of 16. On untouched Resolve Stroke recordings, relative temporal variance ranks bolus versus baseline better than the pooled separator in both tubes.
+
+![Error on controlled injections and discrimination on unmodified phantom clips](results/generative/injected_flow.png)
+
+| Tube | Added power | Previous model NMSE | Supervised NMSE | Mean removal NMSE | 90% interval coverage |
+|---|---:|---:|---:|---:|---:|
+| 4 mm | −30 dB | 0.961 | 0.593 | 0.387 | 94.1% |
+| | −20 dB | 0.683 | 0.299 | 0.234 | 90.3% |
+| | −10 dB | 0.442 | 0.297 | 0.291 | 85.5% |
+| | 0 dB | 0.296 | 0.254 | 0.274 | 78.1% |
+| 2 mm | −30 dB | 0.964 | 0.809 | 0.926 | 94.4% |
+| | −20 dB | 0.676 | 0.375 | 0.345 | 91.2% |
+| | −10 dB | 0.409 | 0.247 | 0.246 | 88.8% |
+| | 0 dB | 0.350 | 0.284 | 0.303 | 76.6% |
+
+**Supervision.** We sample 256 backgrounds per step from 1,504 baseline packets in columns 0–43 and frames 0–63. We add rotating complex autoregressive signals with coherence 0.82–0.97 and uniform frequency between ±0.9 Nyquist. Power relative to background is uniform in dB over [−30, 0] with 20% unmodified examples. After gain and common phase normalization, a two-layer MLP learns a four-component complex Gaussian mixture for the flow residual relative to demeaning. Training uses 1,400 likelihood updates. Each sampled background is the observed input minus the sampled flow.
+
+**Assessment.** We hold out columns 52–95 and frames 80–143 for baseline, 18080–18143 for bolus. Each tube uses 1,060 or 436 packets per condition, respectively. All methods see the same added signal within each comparison. The table covers constant frequency. Eight further tests vary frequency linearly within a packet. Intervals use 128 draws for the real part of each complex sample. Coverage falls at high power. Separate random draws here can differ from the earlier benchmark below.
+
+| Measured bolus vs. baseline AUC | Pooled | Trained on opposite tube | Relative variance |
+|---|---:|---:|---:|
+| 4 mm | 0.675 | 0.560 | 0.700 |
+| 2 mm | 0.964 | 0.971 | 0.970 |
+
+The detection score is estimated flow power divided by observed power. Transfer here concerns regions of one phantom acquisition. Clip labels do not establish true blood recovery. The additional phase loss compares lag-one phases to the next twelve demeaned echoes, an imperfect reference.
+
+[Model](injected_flow.py) · [Conservation and equivariance](test_injected_flow.py) · [Detailed results](results/generative/injected_flow.json)
+
+With the Resolve Stroke cache described below, run
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python injected_flow.py cache
+python -m unittest test_injected_flow
+```
+
 ## Can four echoes distinguish a moving component from background?
 
 **The joint model separates baseline and bolus clips best in the 2 mm tube.** It struggles to extract the actual moving signal. Subtracting the four-echo mean gives lower error at all eight tested combinations of tube and injected power.
