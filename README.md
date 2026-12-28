@@ -4,6 +4,33 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Do four echoes transfer from carotid scans to a vortex phantom?
+
+**The frozen model predicts the fifth short pulse better than persistence in all 24 packets. Its lateral velocity has the wrong mean sign at two of three pump settings.** A lag-one estimate is closer to optical motion at all three settings.
+
+![Lateral velocity, discrepancy from optical motion and fifth-echo forecasting](results/generative/twente.png)
+
+| Pump voltage | Camera (m/s) | Lag (m/s) | Uniform prior (m/s) | Frozen prior (m/s) | Forecast error ratio |
+|---|---:|---:|---:|---:|---:|
+| 80 V | 0.024 | 0.009 | −0.137 | −0.059 | 0.603 |
+| 120 V | 0.060 | 0.020 | −0.033 | 0.019 | 0.851 |
+| 160 V | 0.076 | 0.037 | −0.325 | −0.231 | 0.789 |
+
+**Frozen transfer.** Average the two saved single-angle Waterloo priors equally. Keep velocity grids, 3 × 3 sharing, noise, decorrelation and power ratios fixed. The new acquisition supplies the steering matrix and timing. Beamform analytic RF on the 192-element curved array at 25 radial depths (66–86 mm) and 25 angles (±0.075 rad) with two receive sectors (±10 degrees relative to the radial transmit). Track 0 alternates with unused chirps. Two 2 ms intervals give 4 ms between retained short pulses. Use frames 0–39 in eight disjoint groups of five per file. Only the first four enter inference. Compare the complex prediction to the fifth by the norm of the error divided by persistence error. Lag inverts two principal phases without unwrapping.
+
+**Optical check.** Reorient the synchronized camera as in the contribution's mapping image. Use only its first four frames per packet. After background subtraction, match 49 templates of 41 × 41 pixels over ±20 pixels across each of three frame pairs, with subpixel peak interpolation. Discard boundary peaks and correlations at or below 0.35. The retained fractions are 88%, 24% and 32%. Approximate the scale by a 30 mm gap across 340 pixels. Each column reports the mean of eight regional medians in the central wake. Optical and acoustic windows are not pixel registered. Varying the threshold to 0.25 and 0.45 after the initial test retains positive optical means at all settings. The frozen model's mean absolute differences are 0.083, 0.057 and 0.308 m/s versus 0.015, 0.040 and 0.040 for Lag. These are regional discrepancies, not calibrated flow rates or pixel errors. The test probes transfer across probe, geometry and timing with one clip per setting. It does not isolate a device effect or verify blood separation.
+
+**Data.** [Open-H-RF, Twente vortex flow](https://huggingface.co/datasets/nvidia/Open-H-RF/tree/main/twente-vortexflow), Rienk Zorgdrager, Guillaume Lajoinie, Michel Versluis and the Physics of Fluids Group, University of Twente (2026), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Derived beamforming, motion estimates and plots use the three 3.4 V transmit recordings. Raw data stay in the local range cache.
+
+[Replay](twente.py) · [Checks](test_twente.py) · [Packet scores and frozen prior](results/generative/twente.json)
+
+With the sibling tracking source and HDF5 dependencies described below, run
+
+```bash
+PYTHONPATH=../SB-ULM-tracking/src OPENBLAS_NUM_THREADS=1 python twente.py cache
+python -m unittest test_twente
+```
+
 ## Can a hierarchical model predict measured blood and tissue motion?
 
 **On two Waterloo carotid recordings, four observations predict the next complex echo better than repeating the last sample.** Vector agreement with the supplied estimates depends on the acquisition. Sharing velocity across a patch helps more at high power than learning a prior from the other recording.
