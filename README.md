@@ -4,6 +4,37 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can four echoes predict fluctuations around the packet mean?
+
+**The small improvement at familiar pump settings depends on the time window. A uniform field remains more reliable when the target pump setting is excluded.** We reused the six registered Twente recordings credited below and added short pulses 256–319 at 7.1 V as a fresh window. These are repeated measurements on the same apparatus.
+
+![Centred motion errors and uncertainty coverage across three pump settings](results/generative/flow_residual.png)
+
+| Predictor | Represented pump | Excluded pump |
+|---|---:|---:|
+| Uniform field (Flat) | 27.95 | **27.95** |
+| Coordinates and spatial basis (Space) | 27.66 | 33.27 |
+| Add position × packet-average IQ (Context) | 27.75 | 31.50 |
+| Add site and smoothed IQ (Local) | 27.26 | 31.22 |
+| Weight Local by optical uncertainty | **27.18** | 30.79 |
+
+Each entry is vector RMSE (mm/s) on centred fields, averaged equally over the three pump settings. We retained 687, 203 and 439 of 784 site-packets at 80, 120 and 160 V. Neighbouring templates overlap. At 160 V with training examples at that pump setting, Weighted beats Flat in 16/16 packets (32.30 versus 35.13 mm/s overall). At 80 V it wins in 2/16. On the earlier window (128–191), Weighted scores 28.61 versus 27.36 for Flat. Shifting the new IQ features by eight packets gives 27.34 versus 27.18, so temporal specificity remains weak.
+
+**Contrast model.** Apply orthonormal Helmert contrasts to the valid sites in each packet. This removes any uniform velocity from the targets and design matrix. Train a ridge regression on pulses 0–63 at 3.4 V. Select the penalty and spatial Gaussian residual covariance by holding out training pump settings in turn. At inference, coordinates and four-echo IQ features produce a spatial field. The camera defines the comparison support and observation variance. No optical velocity enters the predicted mean.
+
+**Optical uncertainty.** Within training packets pool deviations of up to three valid increments by mean correlation above or below 0.45. Estimated single-increment standard deviations are 2.25 and 3.36 mm/s with all settings represented. Add a 0.1-pixel floor in quadrature, divide variance by valid count, then project the full covariance into contrast space. Mean fitting uses a 5 mm/s working residual scale. The predictive model adds fitted spatial variation. Repeatability includes actual temporal motion and misses systematic registration errors.
+
+Nominal 80% marginal coverage averages 94.2% with known settings and 83.8% with excluded settings, reaching just 65.4% at excluded 160 V. Adding optical variance at scoring reduces mean excluded-pump negative log likelihood from 4.966 to 4.837 nats per scalar contrast (mm/s), still above the uniform-field model's 4.823. This comparison holds the fitted mean and latent covariance fixed for the noise ablation.
+
+[Code](flow_residual.py) · [Tests](test_flow_residual.py) · [Per-packet errors and controls](results/generative/flow_residual.json)
+
+First prepare the registered flow caches below. With the same sibling source and HDF5 dependencies, run
+
+```bash
+PYTHONPATH=../SB-ULM-tracking/src OPENBLAS_NUM_THREADS=1 python flow_residual.py cache --prepare
+python -m unittest test_flow_residual
+```
+
 ## Can optical supervision recover the local velocity field?
 
 **The neural mixture improves the mean vector error at familiar pump settings. Its advantage disappears when we remove each packet's mean velocity.** The experiment uses synchronized short-pulse RF and camera windows from all six [Twente recordings](https://huggingface.co/datasets/nvidia/Open-H-RF/tree/main/twente-vortexflow) (Zorgdrager, Lajoinie, Versluis and the University of Twente Physics of Fluids Group, 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The figure shows derived estimates.
