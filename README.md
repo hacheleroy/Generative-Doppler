@@ -4,6 +4,36 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can four echoes predict how the velocity evolves?
+
+**Learning temporal persistence improves the marginal density score at 128 ms on excluded pump settings. Holding the current estimate fixed gives lower velocity error and a better joint path score.** The distinction matters when forecasting a velocity trajectory from one packet.
+
+![Fitted correlations and excluded-pump velocity and density scores on Twente](results/generative/blood_dynamics.png)
+
+| Pump excluded | RMSE at 16 ms | RMSE at 64 ms | RMSE at 128 ms | NLL at 128 ms | Joint energy score |
+|---|---:|---:|---:|---:|---:|
+| Independent | 47.93 | 48.39 | 49.06 | 6.073 | 31.73 |
+| Static | 38.59 | 39.41 | 39.87 | 5.971 | 25.89 |
+| Shuffled | 38.79 | 39.59 | 40.04 | 5.954 | 25.93 |
+| Learned | 38.82 | 40.31 | 41.48 | 5.850 | 26.32 |
+
+**Generator.** One packet contains four echoes at 4 ms spacing over 49 sites. For each velocity axis, model a site mean, a random offset shared across 16 packets, a stationary Gaussian AR(1) component and independent optical residuals. Estimate the covariance by masked likelihood on optical displacements. Calibrate the correlation with the four-echo IQ regression using out-of-fold predictions. Condition the Gaussian path on that single acoustic summary. Draw latent trajectories jointly over time, independently across axes and sites given the summary. This models optically tracked flow in the Twente phantom. It does not synthesize raw blood IQ.
+
+**Persistence.** With all three training pumps, the AR coefficients per 16 ms are 0.950 and 0.836 for x and z. Permuting packet order during fitting reduces both to the lower bound 0.001 while preserving a random offset. The fitted white residual also reaches its variance floor on ordered data. Optical error and fast fluctuations are difficult to separate. Controls replace the correlation by independence, perfect persistence or the shuffled fit while holding the current posterior fixed.
+
+**Transfer.** Fit on five 64-echo intervals per training pump at 3.4 V. Evaluate four disjoint intervals per pump at 7.1 V with the entire target pump setting held out. The model uses no future echoes, optical inputs or pump labels at inference. Score valid optical targets only. There are 4,789, 4,497, 3,612 and 2,397 site-packets at 0, 16, 64 and 128 ms. Current RMSE is 38.67 mm/s. At 128 ms the learned 80% intervals cover 74.9% and 74.0% of x and z targets.
+
+**Scoring.** Lower is better for vector RMSE in mm/s, marginal Gaussian negative log likelihood in nats per component and the energy score in mm/s. Use 128 paired draws of noisy paths per forecast, with Euclidean distance scaled by the square root of the number of observed times. Include 2,676 overlapping paths with at least two valid times among the four horizons. Average scores equally over windows. When all pump settings are represented during training, learned and static RMSE at 128 ms are 36.27 and 36.45 mm/s and joint scores are 22.82 and 22.87. These small differences do not establish an advantage across devices.
+
+[Code](blood_dynamics.py) · [Tests](test_blood_dynamics.py) · [Fitted dynamics, example draws and per-window scores](results/generative/blood_dynamics.json)
+
+Reuse the IQ and optical caches from the 64-echo teacher experiment.
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python blood_dynamics.py cache
+python -m unittest test_blood_dynamics
+```
+
 ## How much information do four echoes retain?
 
 **Longer context helps when velocity persists in a controlled model. On Twente, extending the window from four to 64 echoes changes vector error by only 0.26 mm/s on excluded pump settings and worsens the density score.** These are two different measurements of predictability.
