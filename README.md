@@ -4,6 +4,36 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## When should we trust the neighbors?
+
+**On two Waterloo recordings, the fixed spatial network beats pooled lag in 45 of 48 four-echo packets at high-power sites.** A learned mixture helps at simulated flow boundaries but trails the fixed spatial model on these recordings.
+
+![Matched central signals and frozen transfer over 96 frames of each Waterloo acquisition](results/generative/local_mix.png)
+
+| Mean of packet vector RMSEs (m/s) | Pixel | Patch | Half | Adaptive | Pooled lag | Zero |
+|---|---:|---:|---:|---:|---:|---:|
+| Acq0, high power | 0.245 | **0.148** | 0.184 | 0.165 | 0.158 | 0.454 |
+| Acq1, high power | 0.195 | **0.110** | 0.144 | 0.113 | 0.151 | 0.362 |
+| Combined, high power | 0.220 | **0.129** | 0.164 | 0.139 | 0.155 | 0.408 |
+| Combined, remaining sites | 0.595 | 0.524 | 0.535 | 0.529 | 0.561 | **0.516** |
+| Combined, entire grid interior | 0.555 | **0.485** | 0.497 | 0.491 | 0.520 | 0.501 |
+
+**Adaptive separation.** We freeze the two three-seed predictors below and learn a scalar weight between their complex means. A small network uses the central features and both temporal covariance matrices. Training alternates between shared and independent injected dynamics in Resolve Stroke backgrounds. The objective is squared IQ error normalized by central demeaned power. Half is a constant 50/50 mixture.
+
+**Boundary test.** With the central signal fixed we conjugate the injected component in the right column, reversing Doppler phase there. This case is excluded from training. Over two tubes and four power levels the learned patch weight averages 0.778 for shared dynamics, 0.494 at this boundary and 0.229 for independent dynamics. The corresponding mean NMSEs are 0.217, 0.303 and 0.295, versus 0.216, 0.405 and 0.541 for Patch. Pixel alone gives 0.279 throughout. At the boundary the simple half mixture is close (0.305).
+
+**Frozen transfer.** We use the first 96 frames of each recording in nonoverlapping packets, with estimated vector and power maps at the first frame of each. We select the top 80 of 529 sites by reference power for evaluation only. The previous four comparisons are included and reproduce the same Patch errors. The adaptive weight averages 0.936 on these high-power sites, yet the adaptive model wins against Patch in only seven packets. Low-power estimates deserve caution given the performance of zero. The 48 packets share two acquisitions and cannot be treated as independent scanner trials.
+
+[Experiment](local_mix.py) · [Paired signal and invariance checks](test_local_mix.py) · [All packet scores](results/generative/local_mix.json)
+
+After preparing the Resolve Stroke and Waterloo beam caches as below, run
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+python local_mix.py cache
+python -m unittest test_local_mix
+```
+
 ## Can neighboring pixels help separate flow in four echoes?
 
 **A spatial model trained on a phantom reduces mean vector RMSE from 0.199 to 0.124 m/s on high-power sites in two Waterloo recordings.** It also beats simple spatial pooling (0.151 m/s). The improvement depends on neighboring pixels sharing similar dynamics.
