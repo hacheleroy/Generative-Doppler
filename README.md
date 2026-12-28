@@ -4,6 +4,35 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can a plausible velocity hide poor blood separation?
+
+**Yes. With moving walls, Patch reduces near-wall velocity error relative to Pixel, yet almost doubles the complex blood error.** Conventional pooling gives lower velocity error than either network for each of the eight seed averages in this setting.
+
+![Flow profiles, regional velocity error and near-wall blood IQ error](results/generative/advected.png)
+
+| Mean axial RMSE (mm/s) | Raw | Pixel | Patch | Pool | Patch with known wall phase | Blood only |
+|---|---:|---:|---:|---:|---:|---:|
+| Edge, fixed | 53.6 | 63.5 | 49.4 | 68.7 | 49.4 | 35.0 |
+| Edge, moving | 54.5 | 68.9 | 54.9 | 49.1 | 50.0 | 35.5 |
+| Interior, fixed | 123.8 | 73.3 | 48.5 | 41.0 | 48.5 | 59.0 |
+| Interior, moving | 125.2 | 90.1 | 62.9 | 50.3 | 71.3 | 61.1 |
+
+**Forward experiment.** Each packet uses the same scatterers across four plane waves at 4 kHz. A straight 2 or 4 mm vessel tilted 30° from lateral translates along its normal at 0 or ±30 mm/s. In the vessel frame the tangent speed is 0.4(1−u²) m/s at signed normalized radius u, multiplied by tanh(6u) for reversal. Both profiles match wall velocity at the boundary. Solid and dashed curves show fixed and +30 mm/s walls. We update particle positions before computing all transmit and receive delays, deposit amplitudes on 48 channel traces at 80 MHz, convolve with a complex 5 MHz pulse and apply delay-and-sum focusing. Tissue amplitudes scale by 12, rising to 32 in the first 0.12 mm of wall. Noise power is 0.001 times mean lumen blood power.
+
+**Held-out physics.** The networks use the existing Resolve Stroke injection training only. We average regional scores equally over 96 simulated packets with eight paired seeds. All sites stay inside the lumen. The edge lies within 0.35 mm of the midpoint wall. Velocity truth comes from the midpoint field. Blood-only lag one is a reference estimator with speckle and spatial averaging error. Pool sums lag products across a mean-subtracted 3×3 patch.
+
+**Separate endpoint.** We also compare complex output to the separately beamformed blood component. With fixed walls, edge NMSE is 0.224 for Patch and 0.363 for Pixel. With motion these rise to 37.54 and 18.90. A zero estimate scores 1. Removing the known axial wall phase before Patch and restoring it afterwards reduces 37.54 to 4.24. This diagnostic uses privileged information and leaves spatial motion uncompensated. The model uses 2D single scattering and rigid translation. It excludes deformation and out-of-plane motion.
+
+[Simulation](advected.py) · [Advection and phase checks](test_advected.py) · [Regional results](results/generative/advected.json)
+
+With the Resolve Stroke cache described below, run
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python advected.py cache
+python -m unittest test_advected
+```
+
 ## Can four echoes recover the velocity at the wall?
 
 **The spatial network improves near-wall velocity over the pixel network in controlled injections.** The same ranking holds on a rotating disk, where conventional spatial pooling gives the lowest rim error. No independent flow meter or optical velocity field is available in these data.
