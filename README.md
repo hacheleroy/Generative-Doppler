@@ -4,6 +4,45 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## When does an early reference improve four-echo inference?
+
+**An acquisition-specific calibration reduces pooled vector RMSE from 251.8 to 152.8 mm/s.** The early reference mean alone reaches 172.6 mm/s. It beats the adapted model on two of four recordings and at the highest reference speeds.
+
+![Four-echo errors near and inside flow boundaries, by reference speed, and coverage by file](results/generative/regime_transfer.png)
+
+| Method | Vector RMSE (mm/s) | Joint NLL (nats) | 80% coverage | Width (mm/s) |
+|---|---:|---:|---:|---:|
+| Frozen sensitivity mixture | 251.8 | 17.28 | 54.8% | 172 |
+| Fit on Acq0 and Acq1 | 219.6 | 14.23 | 27.9% | 73 |
+| Persist early reference at same site | 202.1 | — | — | — |
+| Within-file mean only | 172.6 | 10.56 | 83.2% | 232 |
+| Within-file adaptation | 152.8 | 10.40 | 83.8% | 201 |
+
+**Information budget.** Fit a separate ridge regression at start 32 in each of Acq2, Acq3, Acq10 and Acq20. It maps Cartesian means and marginal standard deviations from the frozen four-echo mixture to the RF-derived reference vectors at 80 power-selected sites. Fit a bivariate Student distribution with five degrees of freedom using residual second moments from five held-out blocks of sites sorted by lateral position. The mean-only control drops the IQ features. The pooled control uses early examples from Acq0 and Acq1. Frozen interval widths use Acq1. Later predictions use four echoes and the fitted parameters. Adaptation requires early reference vectors. It is supervised and specific to the recording.
+
+**Evaluation.** Pool squared errors across 640 sites at starts 64 and 80 before taking the square root. This differs from averaging window RMSE over all three starts below. Sites and windows are correlated. RF-derived targets may share temporal information. These are exploratory temporal splits within previously examined recordings, without a new device or independent physical velocity labels.
+
+| File | Frozen | Mean only | Adapted | Adapted coverage |
+|---|---:|---:|---:|---:|
+| Acq2 | 134.4 | 54.9 | 56.0 | 84.1% |
+| Acq3 | 184.8 | 119.1 | 78.9 | 96.6% |
+| Acq10 | 428.8 | 252.3 | 258.0 | 77.5% |
+| Acq20 | 132.4 | 195.8 | 132.1 | 77.2% |
+
+**Flow conditions.** Adapted errors rise from 98.7 to 177.3 to 246.8 mm/s in the reference speed bins below 300, 300 to below 600 and at least 600 mm/s (368, 177 and 95 sites). The early mean gives 233.3 mm/s in the fastest bin. These strata use reference speeds only for evaluation.
+
+![Power maps with cyan flow contours and orange boundary and blue interior samples at start 64](results/generative/flow_edges.png)
+
+**Boundary sensitivity.** Segment the smoothed Doppler power map at 65% of its 15th-to-98th percentile range. This estimates a flow boundary without anatomical wall labels. Count 323 points at most 1 mm inside the contour, including eight with zero distance, and 317 deeper inside. Adapted errors are 182.2 versus 115.3 mm/s. The edge has higher error in all four files. Varying the threshold to 55% or 75% gives 178.8 versus 133.4 and 173.6 versus 88.4 mm/s. Power selects calibration and evaluation sites. Distance is used only for evaluation.
+
+[Per-site scores and distance checks](results/generative/regime_transfer.json). Use the same Twente and Open-H-RF Waterloo caches and attribution as below (Hsu and LITMUS, CC BY 4.0).
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_regime_transfer
+python regime_transfer.py cache
+```
+
 ## Can a four-echo model learn when to trust the physical fit?
 
 **On four additional Waterloo recordings the local gate gives almost the same vector error as the tone fit.** It loses to the previous sensitivity rule on joint log likelihood. Calibration on one file transfers unevenly.
