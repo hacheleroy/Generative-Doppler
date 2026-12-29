@@ -4,6 +4,34 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Does the temporal order of IQ coherence predict velocity?
+
+**On 1,058 Twente targets, dynamic vector RMSE falls from 39.02 to 37.43 mm/s between four and 64 echoes. A static velocity model reaches 37.46 mm/s.** Most of the improvement with additional echoes is also available to the static model.
+
+![Gain over each fitted prior, gain over synchronized temporal shifts and vector error against optical measurements](results/generative/continuous_flow.png)
+
+| Echoes | Static RMSE | Dynamic RMSE | Reversed RMSE | Dynamic gain (bits) | Excess over shifts (bits) |
+|---:|---:|---:|---:|---:|---:|
+| 4 | 39.02 | 39.02 | 39.02 | .15659 | .00032 |
+| 8 | 38.50 | 38.55 | 38.57 | .18205 | .00637 |
+| 16 | 38.27 | 38.31 | 38.46 | .19383 | .01148 |
+| 32 | 38.00 | 37.96 | 38.22 | .20542 | .00900 |
+| 64 | 37.46 | 37.43 | 37.49 | .22928 | .01508 |
+
+**Generative model.** Compute complex coherence across nine pixels for every consecutive echo pair in both views, including pairs crossing four-echo boundaries. Jointly model the four real coherence components and the two optical velocity components with a continuous-time Gaussian process. Sum a constant latent term, two Ornstein–Uhlenbeck processes with learned time scales, and independent measurement noise blocks. Fit positive semidefinite covariance factors to standardized lagged moments up to 192 ms, using available optical pairs only. Exact Gaussian conditioning gives a joint predictive law at arbitrary query times. The draw function samples complete velocity trajectories.
+
+**Controls.** Train on four early windows from the two other pumps per fold. Learned time scales range from 19.7 to 36.8 ms and 89.3 to 120.0 ms. The static fit restricts velocity coupling to the constant component, retaining temporal correlations in IQ. Reversal flips the coherence sequence within each ensemble while preserving complex values. At four echoes the target is centered, making reversal equivalent under this symmetric kernel. Longer supports extend to one side as below.
+
+**Interpretation.** Use the same targets, 15 mm/s smoothing and all 262,144 synchronized shifts. The prior alone gives 41.58 mm/s. At 64 echoes shifting retains .21420 bits of the .22928 gain. The excess is .0038, −.0016 and .0860 bits at settings 80, 120 and 160. The paired dynamic advantage over static exceeds the mean shifted difference by .00394 bits, with 32.0% of shifts at least as favorable. Reversal costs .26 mm/s at 32 echoes but .06 at 64. Overlap, three pump settings and the Gaussian coherence approximation limit interpretation. These results do not establish a physical optimum or a universal loss of information at 64 echoes.
+
+[Learned kernels, individual folds, alternate smoothing and paired ranks](results/generative/continuous_flow.json). Reuse the Twente ensemble caches below (Zorgdrager et al., Open-H-RF, CC BY 4.0).
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_continuous_flow
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python continuous_flow.py cache
+```
+
 ## How much velocity information survives at each echo budget?
 
 **On the same 1,058 Twente optical targets, the gain over shifted IQ peaks at 16 echoes with averaged block evidence and at 32 with summed evidence.** The optimum depends on how strongly we trust successive blocks. All five lengths retain a positive alignment advantage with the optically calibrated advection model.
