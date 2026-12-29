@@ -4,6 +4,34 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can early IQ replace supervised calibration?
+
+**On four Waterloo files, learning from early IQ alone reduces pooled vector RMSE from 251.8 to 219.6 mm/s.** Reusing the pretrained hybrid as a feature extractor gives 219.4 mm/s. Within-file supervised adaptation still reaches 152.8 mm/s. The self-supervised methods require no Waterloo power or velocity maps for fitting.
+
+![Results on the same later Waterloo windows for five training and calibration budgets](results/generative/early_teacher.png)
+
+| Method | RMSE (mm/s) | Joint NLL (nats) | 80% coverage | Width (mm/s) |
+|---|---:|---:|---:|---:|
+| Frozen sensitivity mixture | 251.8 | 17.28 | 54.8% | 172 |
+| Teacher mean alone | 238.3 | 13.66 | 79.6% | 428 |
+| Self-supervised, IQ only | 219.6 | 13.49 | 78.7% | 362 |
+| Self-supervised, hybrid | 219.4 | 13.56 | 78.0% | 376 |
+| Early reference supervision | 152.8 | 10.40 | 83.8% | 201 |
+
+**Cross-fitting.** Split the first 64 echoes into two contiguous halves. High-pass filter each teacher half in isolation. Rank sites by filtered central power and select 80. Pool lag-one products over each 3 × 3 patch, then invert the two-view phase matrix. Pair these pseudo-velocities with the eight four-echo packets from the opposite half and swap roles. The 1,280 paired examples per file share sites and targets. Fit a separate ridge model with a bivariate Student error distribution as below. The teacher mean drops all student features.
+
+**Information budget.** IQ only uses four-echo lag velocities and coherence. Hybrid uses four-echo posterior moments from the frozen Twente and simulation model. Only its pretraining uses optical supervision. Generate predictions for all 529 interior sites at starts 64 and 80 before reading the evaluation maps. Score the same 640 power-selected observations as below. Reuse the frozen and supervised benchmark scores from the previous JSON. Those controls have access to reference information during calibration.
+
+**Limits.** Hybrid improves on the frozen model in three files, with 133.7 versus 132.4 mm/s on Acq20. Coverage varies from 48.1% to 96.6%. At Acq10 the mean interval width reaches 851 mm/s. Near the flow boundary the hybrid RMSE is 237.9 versus 198.8 mm/s in the interior. Early teacher errors and changes in flow can both limit transfer. These previously examined Open-H-RF Waterloo carotid files (Hsu and LITMUS, CC BY 4.0) provide RF-derived vectors for evaluation. This tests temporal transfer within recordings.
+
+[Per-site scores](results/generative/early_teacher.json). Use the same four Waterloo beam caches, Twente training cache and committed regime-transfer scores described below.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_early_teacher
+python early_teacher.py cache
+```
+
 ## When does an early reference improve four-echo inference?
 
 **An acquisition-specific calibration reduces pooled vector RMSE from 251.8 to 152.8 mm/s.** The early reference mean alone reaches 172.6 mm/s. It beats the adapted model on two of four recordings and at the highest reference speeds.
