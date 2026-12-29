@@ -4,6 +4,32 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can optical references identify a shared teacher bias?
+
+**The best Twente correction fails on Waterloo.** A conditional phase correction reduces 32-echo teacher RMSE from 80.71 to 34.00 mm/s on excluded Twente pumps. A constant optical velocity learned from the other pumps already reaches 38.99 mm/s. On four Waterloo files, conditional correction increases four-echo student RMSE from 246.25 to 285.70 mm/s. A fixed phase offset gives lower pooled error but poor interval coverage.
+
+![Bias and RMSE of corrected teachers on Twente, followed by four-echo student error on Waterloo](results/generative/optical_bias.png)
+
+| Correction | Twente teacher RMSE | Waterloo student RMSE | Waterloo 80% coverage |
+|---|---:|---:|---:|
+| Uncorrected three-teacher mean | 80.71 | 246.25 | 36.8% |
+| Velocity offset | 79.26 | 221.78 | 48.4% |
+| Phase offset | 79.21 | 185.91 | 46.5% |
+| Conditional phase regression | 34.00 | 285.70 | 14.1% |
+| Original single-filter reference | — | 219.62 | 78.7% |
+
+**Optical anchor.** Average lag phases across the three filters below. Define common error as this mean minus the projection of optical velocity in each view. Shared physical bias, registration errors and phase wrapping remain confounded. Fit offsets or a ridge correction using phase mean and spread and lag magnitude statistics. Use 3.4 V Twente windows starting at 0, 64, 128 and 256. Evaluate at 7.1 V and starts 384 and 448, omitting the test pump from fitting. Each 32-echo site needs at least six valid optical displacement pairs out of 24. The 353 retained site-windows overlap spatially. Across them the norm of the mean vector error falls from 33.74 to 10.64 mm/s with conditional regression.
+
+**Between devices.** Refit on all 846 eligible Twente training observations. The estimated mean phase error is (−1.030, −0.248) radians per pulse. Freeze corrections before distilling early Waterloo teachers into four-echo students as below. Score 640 later observations against RF-derived vectors. No Waterloo reference enters training. Phase correction improves over the original filter on Acq3 and Acq10 and deteriorates on Acq2 and Acq20. On two additional development files (Acq0 and Acq1, 320 observations) it scores 92.74 versus 70.92 mm/s for the original filter. These are exploratory comparisons on previously examined recordings. A common offset can absorb the source flow regime and may change under different steering and pulse intervals.
+
+[Optical residuals and acquisition-level audit](results/generative/optical_bias.json). Use the existing six Waterloo beam and map caches, committed multi_teacher.json and Twente ensembles from ensemble64.py. Data from Open-H-RF, Twente vortex flow (Zorgdrager, Lajoinie, Versluis and the University of Twente Physics of Fluids Group) and Waterloo carotid (Hsu and LITMUS), CC BY 4.0.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_optical_bias
+python optical_bias.py cache
+```
+
 ## What can repeated teachers tell us about their errors?
 
 **The pooled gain is driven by Acq10.** On 640 four-echo observations the joint model improves RMSE in Acq2 and Acq10 and deteriorates in Acq3 and Acq20. Excluding Acq10 raises its error relative to the original student from 107.84 to 122.17 mm/s. Repeatability alone gives overly narrow intervals.
