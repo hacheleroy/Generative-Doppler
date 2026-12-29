@@ -4,6 +4,36 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can a differentiable IQ simulator teach four-pulse inversion?
+
+**Randomizing the instrument improves transfer, but zero velocity wins at all three Twente pump settings.** We trained only on simulated data. The six-component Gaussian mixture predicts the local velocity vector from raw and mean-subtracted complex correlations at lags 1–3 and the steering matrix. Its mean gives the point estimate.
+
+![Simulation and Twente vector errors against the zero control and marginal coverage on Twente](results/generative/iq_sbi.png)
+
+| Vector RMSE (mm/s) ↓ | Fixed training | Randomized training | Zero velocity |
+|---|---:|---:|---:|
+| Matched simulator | 78.73 | 83.20 | 107.30 |
+| Mixed instruments | 96.58 | 82.86 | 106.46 |
+| Shifted instruments | 107.99 | 96.29 | 107.52 |
+| Twente 80 V | 59.27 | 57.47 | 44.86 |
+| Twente 120 V | 53.38 | 50.17 | 45.35 |
+| Twente 160 V | 132.78 | 125.51 | 124.29 |
+| Twente mean over pumps | 81.81 | 77.72 | 71.50 |
+
+**Forward model.** Advect 12 complex scatterers per patch site in a local affine velocity field. Evaluate a Gaussian sensitivity envelope, coherent phases for two views, drifting tissue and receiver noise at four pulses across nine sites. Automatic gradients in velocity and its spatial Jacobian pass finite differences. Randomize frequency (2.5–4.5 MHz), sound speed (1450–1600 m/s), pulse spacing (2.5–5 ms), steering (7–14 degrees), sensitivity widths, clutter, drift and noise. The prior spans ±165 and ±85 mm/s laterally and axially. This is a local IQ approximation with independent scatterer clouds at each site.
+
+**Evaluation.** Fit by negative log likelihood on 16,384 simulations per seed and condition. Use 3,072 test packets per synthetic setting. Bars show means and standard deviations over three training seeds. On Open-H-RF Twente vortexflow (7.1 V transmit, indices 448–511), use 16 disjoint packets and 49 sites per pump. Mean valid optical displacements give 669, 381 and 114 local targets. These correlated observations have uneven optical support. Averaging pumps equally, negative log likelihood falls from 9.835 to 7.108 nats per coordinate and nominal 80% marginal coverage rises from 55.8% to 69.2%. The simulation gap still prevents reliable experimental inversion.
+
+[Per-seed results](results/generative/iq_sbi.json). Reuse the Twente cache or prepare it with the existing experimental dependencies and the sibling SB-ULM-tracking checkout.
+
+```bash
+python -m unittest test_iq_sbi
+mkdir -p cache
+export PYTHONPATH=../SB-ULM-tracking/src
+python -c 'from pathlib import Path; from ensemble64 import prepare; [prepare(Path("cache"), p, 448) for p in (80,120,160)]'
+python iq_sbi.py cache
+```
+
 ## Can a continuous regime learned from four echoes transfer to carotid flow?
 
 **The learned regime helps its own decoder, but a separately trained local control scores better on Twente.** On two Waterloo carotid recordings, a constant velocity learned on the opposite file beats the adapted predictions at high-power sites.
