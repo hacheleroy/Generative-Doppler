@@ -4,6 +4,43 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## How well do calibrated four-echo intervals transfer?
+
+**On Twente, conditional calibration improves vector RMSE over global calibration at all four window starts when averaging across pumps. The frozen model loses to a lag estimator on both Waterloo recordings.**
+
+![Four-window Twente error, pump-specific coverage and independent device comparison](results/generative/transfer_calibration.png)
+
+| Twente estimate | Vector RMSE ↓ | 80% coverage | Width | Interval score ↓ |
+|---|---:|---:|---:|---:|
+| Training mean | 39.58 | — | — | — |
+| Global | 38.89 | 59.1% | 37.46 | 115.37 |
+| Global rescaled | 38.89 | 83.4% | 71.54 | 103.67 |
+| Conditional | 36.51 | 62.7% | 38.22 | 104.18 |
+| Conditional rescaled | 36.51 | 84.3% | 68.17 | 96.41 |
+
+**Optical validation.** Use the archived forward calibrations fitted on 1,164 optical targets from frames 448–511 at 7.1 V. Refit the three inverse networks per method and pool all 18 mixture components before scoring. The earlier benchmark averaged scores across seeds. Reserve 1,382 separate optical targets at 7.1 V (384–447) for interval calibration. Test 5,871 targets at 3.4 V in four 64-frame windows per pump starting at 0, 64, 128 and 256 (4,556 targets beyond the first window). Each estimate sees two views of a 3 × 3 patch over four pulses. Average equally over the 12 pump-window groups. Sites and windows are correlated. Pump settings occur in training.
+
+**Uncertainty.** Multiply the central 80% interval widths about their midpoints by the pump-balanced 80th percentile of absolute deviations divided by half-width (1.784 conditional, 1.910 global). Interval score is width plus ten times distance outside the interval. Report marginal coordinate coverage and use mm/s for all dimensional scores. Conditional coverage after scaling is 96.9%, 83.8% and 72.0% at 80, 120 and 160 V. The interval score worsens at 80 V. Marginal calibration does not guarantee conditional or joint coverage.
+
+| Waterloo vector RMSE (mm/s) | Zero | Lag | Frozen | Phase conversion | Converted 80% coverage |
+|---|---:|---:|---:|---:|---:|
+| Acq0 | 459.6 | 151.1 | 414.0 | 277.8 | 57.5% |
+| Acq1 | 370.4 | 143.6 | 334.9 | 224.7 | 51.5% |
+
+**Device shift.** Open-H-RF Waterloo carotid (Hsu and LITMUS, CC BY 4.0) uses a 5 MHz linear probe. Take the two outer views at starts 32, 64 and 80 on each file. Score 80 sites per window selected by the top 15% of reference power on the inner 23 × 23 grid. No Waterloo labels enter fitting. Use median Twente steering and optionally map each Gaussian through the inverse Waterloo phase matrix times the Twente matrix, assuming no phase wrapping. Keep the Twente width multiplier. Lag uses demeaned principal phases. The provided vector maps are estimates from the same RF at window onset. They test consistency on a different device without providing independent optical truth.
+
+[Per-window metrics and calibration factors](results/generative/transfer_calibration.json). Public data preparation uses range reads and a sibling SB-ULM-tracking checkout. Reuse prepared caches when available.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+mkdir -p cache
+python -c 'from pathlib import Path; from ensemble64 import prepare; [prepare(Path("cache"), p, j) for j in (448,384,0,64,128,256) for p in (80,120,160)]'
+for k in Acq0 Acq1; do python external_iq.py cache "$k"; python water_maps.py cache "$k"; done
+python water_beams.py cache
+python -m unittest test_transfer_calibration
+python transfer_calibration.py cache
+```
+
 ## Can optical calibration transfer to independent Twente files?
 
 **On three 3.4 V recordings, conditioning simulated IQ on optical velocity reduces mean vector RMSE from 47.05 to 44.51 mm/s relative to a global calibration.** Direct supervision does better at 160 V and the uncertainty intervals remain too narrow in aggregate.
