@@ -4,6 +4,37 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can a phase posterior transfer between probes?
+
+**A model trained on measured and simulated four-echo packets reduces Waterloo error relative to a demeaned lag estimate on both recordings. A fitted sinusoid with a constant background still agrees better with the supplied vector maps.**
+
+![Four-echo velocity estimates on Twente and two Waterloo acquisitions](results/generative/probe_velocity.png)
+
+| Vector RMSE (mm/s) ↓ | Twente | Waterloo Acq0 | Waterloo Acq1 |
+|---|---:|---:|---:|
+| Demeaned lag | 118.70 | 151.11 | 143.63 |
+| Fitted tone and constant | 103.19 | **86.98** | **61.21** |
+| Twente velocity supervision | 39.67 | 418.99 | 320.46 |
+| Twente phase supervision | **39.09** | 300.63 | 173.41 |
+| Simulated phase | 82.26 | 110.89 | 99.68 |
+| Mixed phase with geometry | 46.40 | 116.88 | 95.45 |
+
+**Representation.** Subtract the temporal mean and divide each view's 4 × 4 complex Gram matrix by its trace over a 3 × 3 patch. This removes constant clutter and a per-view complex gain. For two projections, the known phase matrix F contains transmit and receive directions, frequency, sound speed and pulse interval. The target phase per pulse is Fv. Push the mixture back to velocity through the inverse of F, retaining marginal variances for interval scores. The tone control profiles out site amplitudes and offsets over 256 phase candidates per view.
+
+**Training.** Pool three six-component Gaussian mixtures. Compare direct velocity and unwrapped phase labels on 1,164 Twente optical targets. Simulation uses 16,384 packets with phase uniform in the principal interval, scatterer phase dispersion and receiver noise. The mixed model pairs 1,164 optical and 1,164 simulated packets, appending unit projection rows and log sensitivities and randomizing the simulated acquisition geometry. No Waterloo data enter fitting or interval scaling. The mixed and tone controls were added after inspecting the first transfer results. All comparisons reuse the windows below and are exploratory.
+
+**Transfer limits.** The previous conditional model still reaches 36.51 mm/s on Twente. At least one reference phase exceeds the principal interval for 23.0% of Twente targets on average versus none of the selected Waterloo targets. Rescaling mixed 80% intervals on the separate Twente window yields 82.2% coverage on the Twente test but only 40.0% and 40.6% on Waterloo. A distribution calibrated across devices remains an open problem.
+
+**Data.** Each dot is a pump-window group (Twente optical displacement, 5,871 targets) or a four-pulse window (Open-H-RF Waterloo carotid, Hsu and LITMUS, 80 power-selected sites per window). Waterloo vectors are estimates from the same RF. These recordings measure consistency with a different probe and reference method. The split, data credits and cache preparation are detailed below.
+
+[All group scores and width multipliers](results/generative/probe_velocity.json). Use the same prepared caches as the next section.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_probe_velocity
+python probe_velocity.py cache
+```
+
 ## How well do calibrated four-echo intervals transfer?
 
 **On Twente, conditional calibration improves vector RMSE over global calibration at all four window starts when averaging across pumps. The frozen model loses to a lag estimator on both Waterloo recordings.**
