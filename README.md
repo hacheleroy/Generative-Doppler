@@ -4,6 +4,33 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## When should a teacher correction abstain?
+
+**Abstention limits the damage from full correction on Waterloo. It still misses harmful transfers.** The detector accepts 352 of 353 optical test observations on Twente and 148 of 640 early teacher targets on the four main Waterloo acquisitions. The retained targets all come from Acq2. On two development recordings it accepts 240 of 320 targets and student error more than doubles relative to the original teacher.
+
+![Early packet novelty relative to the cutoff, teacher error and downstream four-echo error](results/generative/teacher_abstention.png)
+
+| Strategy | Twente teacher | Waterloo student | Student 80% coverage | Development student |
+|---|---:|---:|---:|---:|
+| Original | 88.55 | 219.62 | 78.7% | 70.92 |
+| Full correction | 52.79 | 282.95 | 34.5% | 208.08 |
+| Previous soft gate | 82.13 | 217.06 | 73.5% | 93.77 |
+| Local veto | 52.77 | 239.21 | 74.6% | 208.08 |
+| Local and packet veto | 52.77 | 226.65 | 78.3% | 161.07 |
+| Both vetoes plus soft gate | 82.13 | 219.68 | 78.7% | 85.88 |
+
+**Learned support.** Append three log-transformed velocity magnitudes to the Gram and coherence descriptors below. Fit a one-class nearest-neighbor detector on Twente. Hold out each training pump in turn and measure standardized distances to the tenth neighbor on the other pumps. Use separate empirical 95th percentiles for sites and median window distances. On a veto retain the original single-filter vector and still produce a four-echo prediction. The hybrid is an exploratory follow-up. Neither cutoff uses Waterloo labels.
+
+**Evaluation.** Report vector RMSE in mm/s. Repeat optical evaluation with the test pump excluded from all fits. Refit on 846 Twente observations. Each Twente calibration window pools two halves. Waterloo tests each 32-echo half separately on 80 power-selected sites. Six of eight early packets are rejected in Acq2/3/10/20, versus one of four in Acq0/1. Distill across the first 64 echoes and score later four-echo inputs at 64 and 80 against RF-derived velocities. The teacher panel uses a separate retrospective window as below. The earlier baseline errors are checked numerically. These exploratory files were previously examined. Source proximity does not guarantee transfer of the optical error law. Keep the original teacher as default.
+
+[Novelty scores, thresholds and prediction errors](results/generative/teacher_abstention.json). Use transfer_trust.json and the same Twente and Waterloo caches as below (Zorgdrager et al. and Hsu and LITMUS, Open-H-RF, CC BY 4.0).
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_teacher_abstention
+python teacher_abstention.py cache
+```
+
 ## Can a confidence score tell when to transfer a teacher correction?
 
 **The score is overconfident on Waterloo.** The estimated probability of improving a 32-echo teacher averages 46.9%. Against the RF-derived comparison map the correction helps in 15.9% of 320 cases (Brier .251, ROC AUC .511). On excluded Twente pumps the corresponding rates are 46.6% and 59.8% (353 cases, Brier .256, AUC .582).
