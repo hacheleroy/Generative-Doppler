@@ -4,6 +4,33 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## What do four echoes add to the flow prior?
+
+**With optical calibration and advection, the four echoes gain .0592 bits per optical target over the fitted prior. Shifting the IQ packets still gives .0497 bits.** The alignment-specific difference is .0095 bits. The size of this difference depends on how velocity uncertainty is modeled.
+
+![Optically calibrated models by excluded pump. The middle panel shows the central 95% of the centered shift distribution with vertical lines.](results/generative/iq_gain.png)
+
+| Envelope and fit | Aligned gain | Mean shifted gain | Excess | Eight-way score |
+|---|---:|---:|---:|---:|
+| Fixed, optical | .0637 | .0549 | .0089 | .0080 |
+| Advected, optical | .0592 | .0497 | .0095 | .0084 |
+| Fixed, IQ only | .3390 | .3025 | .0364 | −.2037 |
+| Advected, IQ only | −1.7010 | −1.7324 | .0314 | −.5198 |
+
+**Scoring.** Freeze the leave-one-pump-out fits below. Recompute the likelihood using exactly the four observed echoes of each 3 × 3 patch. For each of 1,058 valid Twente velocities, take the base-two log density ratio with and without IQ at the measured optical vector. Smooth each discrete velocity atom by an isotropic Gaussian with 15 mm/s standard deviation. The prior retains the fitted mixture weights and probe orientation. The eight-way score compares aligned density with the mean density across the eight possible packets at the same site. Negative values indicate worse matching than uniform guessing. These predictive scores depend on the decoder and do not determine the physical mutual information.
+
+**Permutation check.** Within each of six 64-frame windows shift the eight input packets cyclically, using one common shift across all locations. Evaluate all 8⁶ = 262,144 combinations, including alignment. This preserves setting, window, spatial correlations and site. For the optically calibrated advected model, 3.38% of shifts score at least as well as alignment. Temporal exchangeability is uncertain and the windows share acquisitions. Treat this rank as descriptive. Restricting donors to optically valid packets at the same site gives .0087 bits excess. With smoothing widths 7.5 and 30 mm/s the full shift comparison gives .0127 and .0030 bits.
+
+**Interpretation.** IQ-only advection moves the latent mixture by 2.657 bits on average (posterior-to-prior KL), yet reduces the log score against optics. A large posterior update can be misleading. The optical comparison uses 619, 276 and 163 targets at settings 80, 120 and 160. Its pooled score weights targets equally.
+
+[All window sums, shift ranks and sensitivity checks](results/generative/iq_gain.json). Use advective_iq.json and the Twente ensemble caches below (Zorgdrager et al., Open-H-RF, CC BY 4.0).
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_iq_gain
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python iq_gain.py cache
+```
+
 ## Does moving the blood speckle improve velocity estimates?
 
 **Advection improves the likelihood of missing echoes on all three excluded Twente pump settings. Optical velocity error increases on all three.** Fitting the velocity weights to optical displacement reduces error, but removing the IQ evidence from those weights gives nearly the same result.
