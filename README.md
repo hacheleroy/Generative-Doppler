@@ -4,6 +4,34 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## How much velocity information survives at each echo budget?
+
+**On the same 1,058 Twente optical targets, the gain over shifted IQ peaks at 16 echoes with averaged block evidence and at 32 with summed evidence.** The optimum depends on how strongly we trust successive blocks. All five lengths retain a positive alignment advantage with the optically calibrated advection model.
+
+![Optical calibration with fixed and advected envelopes, comparing average and summed block log likelihood](results/generative/echo_budget.png)
+
+| Echoes | Mean gain over prior | Mean shifted | Mean excess | Sum excess | Sum vector RMSE (mm/s) |
+|---:|---:|---:|---:|---:|---:|
+| 4 | .05916 | .04966 | .00950 | .00950 | 40.07 |
+| 8 | .06345 | .05209 | .01137 | .02204 | 40.01 |
+| 16 | .06664 | .05377 | .01287 | .04576 | 39.68 |
+| 32 | .06490 | .05413 | .01076 | .06703 | 38.97 |
+| 64 | .05261 | .04918 | .00343 | .04024 | 38.93 |
+
+**Matched observations.** Keep the frozen leave-one-pump-out priors, temperatures, velocity grid and 15 mm/s optical smoothing from the four-echo test below. For each of the eight target times in each 64-frame window, retain its original four echoes. Add adjacent four-echo blocks to the right for the first window (384) and to the left for the second (448). All RF support lies in frames 384–511, with no wrap. This offline comparison uses overlapping supports. Each block retains its own normalization and the original likelihood. Averaging holds the total evidence weight fixed. Summation assumes conditional independence across blocks. Neither captures long-lag phase explicitly.
+
+**Same permutations.** Within each of six windows shift the eight complete input ensembles together across all sites. Enumerate all 262,144 joint shifts, including zero, and use identical shifts to compare each length with four. Preserve every optical validity mask. The automated test checks all four-echo window sums against the earlier benchmark. Scores are in bits per target. The rank is descriptive because adjacent ensembles overlap and two windows share each acquisition.
+
+**Interpretation.** Averaging changes vector RMSE by less than .05 mm/s across lengths. With summed evidence the gain over the prior reaches .4190 bits at 64 echoes, of which .3787 survives shifting. At 32 echoes the excess is .0546, .0209 and .1924 bits for settings 80, 120 and 160. These predictive scores depend on the decoder, smoothing and temporal support. They cannot establish an intrinsic mutual information limit.
+
+[All settings, shifted sums, paired ranks, valid-only donors and eight-way scores](results/generative/echo_budget.json). Includes both envelopes, IQ-only fits and smoothing widths 7.5, 15 and 30 mm/s. Reuse the Twente caches (Zorgdrager et al., Open-H-RF, CC BY 4.0) and advective_iq.json.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_echo_budget
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python echo_budget.py cache
+```
+
 ## What do four echoes add to the flow prior?
 
 **With optical calibration and advection, the four echoes gain .0592 bits per optical target over the fitted prior. Shifting the IQ packets still gives .0497 bits.** The alignment-specific difference is .0095 bits. The size of this difference depends on how velocity uncertainty is modeled.
