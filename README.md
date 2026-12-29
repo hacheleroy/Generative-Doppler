@@ -4,6 +4,32 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can we learn from missing IQ alone?
+
+**Two components improve average prediction of the next four echoes. The velocity result depends on the acquisition.** The two-component model agrees better with Waterloo RF-derived maps, while a single component fits Twente optical velocities better. Training uses no teacher, velocity or optical targets.
+
+![Mean conditional IQ loss, prediction error on a log scale and vector error. Dots show training seeds.](results/generative/missing_iq.png)
+
+| Evaluation | IQ patches | One → two NLL ↓ | One → two NMSE ↓ | Last echo NMSE | Velocity labels | One → two RMSE (mm/s) ↓ |
+|---|---:|---:|---:|---:|---:|---:|
+| Twente pump 160 | 784 | 1.985 → 1.915 | .933 → .878 | 1.604 | 163 | 105.9 → 116.1 |
+| Waterloo Acq2/3/10/20 | 4232 | −1.714 → −1.946 | .0454 → .0146 | .0040 | 640 | 375.1 → 259.2 |
+| Waterloo Acq0/1 | 2116 | −1.890 → −2.085 | .0422 → .0166 | .0048 | 320 | 403.3 → 108.9 |
+
+**Conditional law.** For each view use the RMS and raw and centered lag correlations of a 3 × 3 patch from echoes 1–4 only. A shared MLP parameterizes proper complex Gaussian covariances. Each component has kernel power × exp(i × phase × lag − width × |lag|). Add white noise. The tissue phase lies within ±0.2 rad per pulse with decay below .04. Blood spans ±π and decays faster. One unrestricted component plus noise provides the control. Optimize the Gaussian conditional density of echoes 5–8 using the Schur complement. The sampler draws blood, tissue and noise jointly and conditions their sum on the observed IQ. The constraints assign component names without identifying true sources.
+
+**Split and metrics.** Fit on 3,136 eight-echo patches from Twente pumps 80 and 120 at 3.4 V (starts 0, 64, 128, 256). Test at 7.1 V (384, 448). Use the mean optical displacement velocity when at least two of the three within-input pairs are valid. Transfer directly to two Waterloo windows starting at 64 and 80. Score IQ at every interior site and velocity on the previous power mask. Invert the two observed view geometries using the free or blood frequency. Raw and centered lag-one RMSE are 139.0 and 157.4 mm/s on Twente, 385.7 and 368.8 on main Waterloo files. The latter maps share RF with the inputs.
+
+**Limits.** Report means of packet-level NLL in nats per normalized complex echo and NMSE, pooling vector squared errors before the square root. Three training seeds, overlapping neighborhoods and previously explored recordings limit inference. Nominal 90% marginal IQ disks cover 91.5% on Twente and 99.8% on main Waterloo with two components. Waterloo NLL improves for two of three seeds. Simply repeating echo four beats both models on Waterloo NMSE. Coherent clutter can dominate this metric.
+
+[Per-seed and window scores](results/generative/missing_iq.json). Reuse the Twente ensemble and Waterloo beam caches below (Zorgdrager et al. and Hsu and LITMUS, Open-H-RF, CC BY 4.0).
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_missing_iq
+python missing_iq.py cache
+```
+
 ## Can temporal disagreement predict a harmful correction?
 
 **On Waterloo the temporal model predicts a 40.8% chance of increasing squared velocity error. The measured rate against RF-derived velocities is 84.1%.** A stricter rule reduces the damage, but the original teacher remains preferable.
