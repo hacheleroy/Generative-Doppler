@@ -1,25 +1,47 @@
 import unittest
-import torch
-from transfer_calibration import limits, transport, calibrate, score
+import numpy as np
+from transfer_calibration import (
+    split,
+    scale,
+    logits,
+    residuals,
+    multiplier,
+    calibrators,
+)
 
 
-class Transfer(unittest.TestCase):
-    def test_gaussian(self):
-        m = torch.ones(5, 1, 2, dtype=torch.double)
-        c, lo, hi = limits((torch.zeros(5, 1), m, m))
-        torch.testing.assert_close((hi - lo) / 2, 1.2815515655 * c)
+class Calibration(unittest.TestCase):
+    def setUp(self):
+        self.p = np.random.default_rng(413).dirichlet(np.ones(27), size=(75, 96))
 
-    def test_phase(self):
-        w = torch.zeros(1, 1)
-        a = torch.tensor([[2.0, 1.0], [0.0, -1.0]])
-        _, m, s = transport((w, torch.ones(1, 1, 2), torch.ones(1, 1, 2)), a)
-        torch.testing.assert_close(m, torch.tensor([[[3.0, -1.0]]]))
-        torch.testing.assert_close(s.square(), torch.tensor([[[5.0, 1.0]]]))
+    def test_probability(self):
+        np.testing.assert_allclose(scale(self.p, 1), self.p)
+        q = scale(self.p, 1.4)
+        np.testing.assert_allclose(q.sum(-1), 1)
+        np.testing.assert_allclose(
+            q[:, :, 0] / q[:, :, 1], self.p[:, :, 0] / self.p[:, :, 1]
+        )
+        np.testing.assert_allclose(
+            q[:, :, 14] / q[:, :, 18], self.p[:, :, 14] / self.p[:, :, 18]
+        )
 
-    def test_calibration(self):
-        y = torch.arange(1.0, 11.0).view(5, 2)
-        u = torch.ones_like(y)
-        bounds = 0 * u, -u, u
-        r = calibrate([(bounds, y)])
-        self.assertEqual(r, 8.0)
-        self.assertAlmostEqual(score(bounds, y, r)["scaled"]["coverage"], 0.8)
+    def test_scale(self):
+        z = logits(self.p)
+        expected = np.median(z, axis=1, keepdims=True)
+        np.testing.assert_allclose(logits(scale(self.p, 2)), 2 * z - expected)
+
+    def test_split(self):
+        for name, n, k in [("Disk", 1653, 1), ("4 mm", 2480, 4), ("Mouse 11", 1875, 3)]:
+            a, b = split(name, n)
+            self.assertLess(a.stop, b.start)
+            self.assertEqual(a.stop % k + b.start % k, 0)
+
+    def test_transfer(self):
+        data = {"4 mm": np.full(30, 5), "2 mm": np.full(30, 5), "Disk": np.ones(30)}
+        self.assertEqual(calibrators("4 mm", data)["Transfer"], 1)
+        self.assertEqual(calibrators("Disk", data)["Transfer"], 5)
+
+    def test_rank(self):
+        self.assertEqual(multiplier(np.arange(100)), 90)
+        r = residuals(self.p, self.p[:, 0])
+        self.assertTrue(np.all(np.isfinite(r)))

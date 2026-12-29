@@ -37,8 +37,8 @@ mkdir -p cache
 python -c 'from pathlib import Path; from ensemble64 import prepare; [prepare(Path("cache"), p, j) for j in (448,384,0,64,128,256) for p in (80,120,160)]'
 for k in Acq0 Acq1; do python external_iq.py cache "$k"; python water_maps.py cache "$k"; done
 python water_beams.py cache
-python -m unittest test_transfer_calibration
-python transfer_calibration.py cache
+python -m unittest test_cross_probe_optics
+python cross_probe_optics.py cache
 ```
 
 ## Can optical calibration transfer to independent Twente files?
