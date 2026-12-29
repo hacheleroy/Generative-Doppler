@@ -4,6 +4,32 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## How much optical fluctuation energy can four echoes predict?
+
+**A small gain at coarse optical resolution disappears when training also uses common sites.** With 5.41 mm optical windows and smoothed IQ features, vector RMSE falls from 8.375 to 8.130 mm/s on the same 426 targets. Restricting training to sites valid at all three widths raises it to 8.454 mm/s. This experiment measures the performance of one predictor. It cannot establish an acoustic information ceiling.
+
+![Shared optical energy for two error assumptions, followed by skill relative to that energy on common test and common training plus test sets. The panels use different scales.](results/generative/optical_resolution.png)
+
+| Optical width | Shared / total | Center | Patch | Smooth | Smooth, common training |
+|---|---:|---:|---:|---:|---:|
+| 1.86 mm | 9.2% | −12.5% | −26.7% | −32.5% | −77.8% |
+| 3.64 mm | 95.4% | −8.2% | −4.9% | −4.4% | −9.8% |
+| 5.41 mm | 96.0% | −2.4% | +4.1% | +6.0% | −2.0% |
+
+**Optical uncertainty.** On Twente vortexflow (Zorgdrager et al., Open-H-RF, CC BY 4.0), track disjoint frame pairs 0→1 and 2→3 within each four-echo packet. Repeat normalized correlation with 21, 41 and 61 pixel templates. Require interior peaks above .35 for both pairs and at least three valid packets per site and window. For temporally centered velocities a and b, define y = (a+b)/2, total energy T = Σ‖y‖², disagreement N = Σ‖a−b‖²/4 and shared energy S = T−N = Σa·b. For independent zero-mean errors on the same velocity, N estimates noise energy. True changes over the 8 ms midpoint gap also enter N. Under equal error variances and correlation .25, replacing N with 1.25 N / .75 gives shared fractions −51%, 92% and 93%. The negative estimate flags an unstable denominator.
+
+**Prediction.** Fit a ridge regression (penalty .25) on standardized within-site lag features and first differences from the other two pumps at 3.4 V. Compare one IQ location, a 3×3 patch at .75 mm spacing and Gaussian smoothing of patch features across sites (2 mm standard deviation). These supports probe spatial averaging without assuming a measured point spread function. Each prediction uses four echoes. Center predictions and references within site and window for scoring only. Skill is (T − Σ‖y−prediction‖²) / S. Negative scores lose to predicting no fluctuation.
+
+**Selection.** Test two 7.1 V windows per excluded pump, eight packets per window. The common test mask yields 90 site-window groups with 346, 61 and 19 observations for pumps 80, 120 and 160. At 5.41 mm the smoothed scores are +3.3%, −2.5% and +15.5%. Using all 777 valid targets gives +5.8% overall. The common-test score ranks in the top 1.08% of all 8⁶ synchronized shifts, including the aligned case. This is exploratory across nine comparisons. Training on the intersection changes both sample size and composition. Even the best gain is fragile.
+
+[Mask comparisons, window energies, per-pump summaries and shift scores](results/generative/optical_resolution.json). Reuse the ensemble64 caches below for starts 0, 64, 128, 256, 384 and 448 at each pump. The script also reads the corresponding camera frames.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_optical_resolution
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python optical_resolution.py cache
+```
+
 ## What can four echoes tell us about local fluctuations?
 
 **Four echoes and spatial position together predict total optical velocity with 31.96 mm/s vector RMSE. The conditional three-component mixture improves total log loss but raises the local fluctuation error from 11.86 to 12.86 mm/s.** The most reliable point prediction here is the estimated mean alone.
