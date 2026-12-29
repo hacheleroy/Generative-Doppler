@@ -4,6 +4,35 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## What can repeated teachers tell us about their errors?
+
+**The pooled gain is driven by Acq10.** On 640 four-echo observations the joint model improves RMSE in Acq2 and Acq10 and deteriorates in Acq3 and Acq20. Excluding Acq10 raises its error relative to the original student from 107.84 to 122.17 mm/s. Repeatability alone gives overly narrow intervals.
+
+![Four-echo estimates on four Waterloo acquisitions, with mean vector bias and coverage](results/generative/multi_teacher.png)
+
+| Teacher model | Vector RMSE (mm/s) | Joint NLL | 80% marginal coverage |
+|---|---:|---:|---:|
+| Original | 219.62 | 13.49 | 78.7% |
+| Previous simulation correction | 229.21 | 12.60 | 76.4% |
+| Single repeated estimator | 210.42 | 18.52 | 48.3% |
+| Three correlated estimators | 216.30 | 18.01 | 29.0% |
+| Ignore between-estimator covariance | 214.31 | 17.70 | 30.2% |
+| Anchor on consensus | 245.41 | 18.85 | 13.7% |
+| Single, original covariance | 210.42 | 13.49 | 78.5% |
+| Joint, original covariance | 216.30 | 13.63 | 75.8% |
+
+**Within-file learning.** From each of two early 32-echo halves, estimate velocity by lag-one phase after high-pass filtering at 0.12 or 0.06 times Nyquist or subtracting the temporal mean. Use the union of the two top-80 power selections to fit a Gaussian latent velocity and correlated teacher errors per file. Half the covariance of paired differences estimates error covariance. The symmetrized cross-half covariance of teacher averages estimates velocity covariance. Project to positive semidefinite matrices and add a variance floor of 25 (mm/s)². Assume persistent velocities and independent errors across halves. Shared bias cannot be inferred from disagreement, so anchor the mean on the original filter and test the three-way average separately.
+
+**Distillation.** Pair each conditional mean with four-echo inputs from the other half. Both halves contribute to the global error model. Add conditional velocity covariance to the student's residual covariance. After observing undercoverage we also retained the original student's covariance as an exploratory control. Predict at starts 64 and 80 before reading reference maps. Flow changes confound the repeatability estimate. The four previously examined Open-H-RF Waterloo carotid recordings (Hsu and LITMUS, CC BY 4.0) use RF-derived comparison vectors. Independent physical bias reduction remains unproven.
+
+[Error covariances and per-site scores](results/generative/multi_teacher.json). Use the four beam caches and committed teacher_error.json.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_multi_teacher
+python multi_teacher.py cache
+```
+
 ## Does learning the teacher's error reduce self-supervision bias?
 
 **The simulated correction transfers poorly.** On 2,048 new synthetic patches, conditioning on teacher errors reduces vector RMSE from 409.6 to 318.8 mm/s and signed speed bias below 200 mm/s from +22.57 to −0.77 mm/s. On the four Waterloo recordings the distilled student's error increases in three files. The original IQ student remains the stronger point estimator on average.
