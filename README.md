@@ -4,6 +4,42 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can a four-echo model learn when to trust the physical fit?
+
+**On four additional Waterloo recordings the local gate gives almost the same vector error as the tone fit.** It loses to the previous sensitivity rule on joint log likelihood. Calibration on one file transfers unevenly.
+
+![Four new recordings, vector RMSE, joint negative log likelihood and marginal interval coverage](results/generative/local_confidence.png)
+
+| Model | Mean window RMSE (mm/s) | Joint NLL (nats) | Raw / calibrated 80% coverage | Calibrated width (mm/s) |
+|---|---:|---:|---:|---:|
+| Scaled tone | 217.27 | 23.62 | 45.2% / 54.1% | 162 |
+| Residual | 221.22 | 18.44 | 36.7% / 75.0% | 367 |
+| Sensitivity | 217.18 | **17.29** | 44.7% / 55.7% | 172 |
+| Fitted constant | 217.23 | 17.67 | 45.2% / 54.3% | 164 |
+| Local gate | 217.02 | 18.19 | 45.0% / 54.9% | 168 |
+
+**Protocol.** Refit the same three Twente and simulation residual networks with the previous seeds and freeze them. Learn a scalar mixture weight for the residual expert against the scaled tone using Waterloo Acq0 reference vectors. Minimize joint negative log likelihood with a regularized logistic gate on each view's fitted energy fraction, absolute phase and spatial concentration of lag-one correlations, plus the absolute difference between fitted phases. The constant control fits just the intercept. Only the mixture depends on the gate. Calibrate all marginal interval widths separately on Acq1. NLL uses the original predictive density.
+
+**Holdout.** Use [Open-H-RF Waterloo carotid](https://huggingface.co/datasets/nvidia/Open-H-RF/tree/main/waterloo-carotid) (Hsu and LITMUS, CC BY 4.0). Each file supplies 80 sites in the upper 15% of Doppler power at starts 32, 64 and 80. The power map selects evaluation sites. Inputs use two views of a 3 × 3 patch over four pulses. The 960 correlated site-windows measure agreement with RF-derived vectors. These holdouts establish file separation only. Subject independence and physical accuracy remain unverified.
+
+| File | Residual mass | Tone RMSE | Local RMSE | Local coverage |
+|---|---:|---:|---:|---:|
+| Acq2 | 20.3% | 125.74 | 125.96 | 62.1% |
+| Acq3 | 2.0% | 219.72 | 219.84 | 36.5% |
+| Acq10 | 5.8% | 405.78 | 404.07 | 36.3% |
+| Acq20 | 11.0% | 117.83 | 118.20 | 85.0% |
+
+**Failure analysis.** Only Acq10 improves in mean RMSE. In a retrospective check, 19 of its 240 sites have a tone versus projected reference discrepancy above π in at least one view. They account for 32% of its squared vector error. Just one projected reference lies outside the principal phase interval. This discrepancy alone cannot establish aliasing.
+
+[Window metrics, gate coefficients, weights and phase diagnostics](results/generative/local_confidence.json). Prepare Twente and Acq0/1 caches as below, then fetch the required ranges of the four additional files.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_local_confidence
+python water_holdout.py cache
+python local_confidence.py cache
+```
+
 ## Can a learned residual correct a four-echo tone fit?
 
 **On Twente, learning phase errors reduces vector RMSE from 103.19 to 46.18 mm/s. Applying that correction unchanged worsens both Waterloo recordings.** A sensitivity-weighted mixture stays close to the fitted tone on Waterloo and improves mean error slightly, with incomplete interval coverage.
