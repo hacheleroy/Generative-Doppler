@@ -4,6 +4,34 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can temporal disagreement predict a harmful correction?
+
+**On Waterloo the temporal model predicts a 40.8% chance of increasing squared velocity error. The measured rate against RF-derived velocities is 84.1%.** A stricter rule reduces the damage, but the original teacher remains preferable.
+
+![Teacher and student errors and predicted versus observed risk on held-out Twente pumps and Waterloo recordings](results/generative/temporal_harm.png)
+
+| Teacher rule | Four-echo RMSE on main files (mm/s) | Main 80% coverage | Development RMSE (mm/s) |
+|---|---:|---:|---:|
+| Original | 219.62 | 78.7% | 70.92 |
+| Always correct | 282.95 | 34.5% | 208.08 |
+| Static risk below .50 | 259.02 | 56.5% | 204.42 |
+| Temporal risk below .50 | 279.65 | 54.4% | 208.08 |
+| Temporal risk below .25 | 246.26 | 62.4% | 171.18 |
+
+**Risk labels.** Fit the geometry-normalized correction on other Twente pumps. Label each excluded observation by whether applying it increases squared vector error against optical displacement. Train a regularized logistic model on these out-of-pump labels. The static model uses Gram and coherence features. The temporal model adds eight measures of disagreement between two disjoint 16-echo estimates within each 32-echo teacher. Filter each half separately using high-pass filtering or mean subtraction and compare vector distances, directions and magnitudes. Adjacent halves can share clutter, flow and systematic errors. Their statistical independence is unverified.
+
+**Optical evaluation.** Repeat the whole fit inside each outer pump exclusion. On 353 test observations, static and temporal ROC AUC are .582 and .584. Brier scores are .256 and .257. The temporal model predicts 53.9% harm for 40.2% observed. The classifier estimates the probability of harm without modeling its magnitude.
+
+**Transfer.** Refit on 846 Twente observations. Transfer without Waterloo labels. For each of the first two 32-echo packets, retain the original teacher when risk reaches the cutoff. Distill across opposite halves and predict from four echoes starting at 64 or 80. Score 640 later observations on Acq2/3/10/20 and 320 on Acq0/1 separately. A retrospective teacher audit uses 320 sites from echoes 64–95 on the main files against map 80. Static to temporal AUC drops from .511 to .413 and Brier increases from .251 to .376. On Acq3, risk averages 20.6% and 79 of 80 corrections worsen agreement. These files were examined before and neighborhoods overlap. Agreement with the RF-derived map does not establish physical velocity accuracy.
+
+[Per-site risks, decisions through thresholds and student scores](results/generative/temporal_harm.json). Reuse transfer_trust.json and the Twente and Waterloo caches below (Zorgdrager et al. and Hsu and LITMUS, Open-H-RF, CC BY 4.0).
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_temporal_harm
+python temporal_harm.py cache
+```
+
 ## When should a teacher correction abstain?
 
 **Abstention limits the damage from full correction on Waterloo. It still misses harmful transfers.** The detector accepts 352 of 353 optical test observations on Twente and 148 of 640 early teacher targets on the four main Waterloo acquisitions. The retained targets all come from Acq2. On two development recordings it accepts 240 of 320 targets and student error more than doubles relative to the original teacher.
