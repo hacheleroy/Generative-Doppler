@@ -4,6 +4,31 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Does learning the teacher's error reduce self-supervision bias?
+
+**The simulated correction transfers poorly.** On 2,048 new synthetic patches, conditioning on teacher errors reduces vector RMSE from 409.6 to 318.8 mm/s and signed speed bias below 200 mm/s from +22.57 to −0.77 mm/s. On the four Waterloo recordings the distilled student's error increases in three files. The original IQ student remains the stronger point estimator on average.
+
+![Comparison of four-echo students by acquisition, including bias magnitude and marginal coverage](results/generative/teacher_error.png)
+
+| Four-echo student | Vector RMSE (mm/s) | Joint NLL | 80% marginal coverage | Mean width (mm/s) |
+|---|---:|---:|---:|---:|
+| Original IQ teacher targets | 219.62 | 13.49 | 78.7% | 362 |
+| Zero speed–error cross-covariance | 235.61 | 12.63 | 73.7% | 288 |
+| Joint correction | 229.21 | 12.60 | 76.4% | 323 |
+| Joint targets, omit teacher variance | 229.21 | 14.87 | 29.7% | 114 |
+
+**Learning the joint distribution.** Generate 12,288 two-view, 32-echo IQ patches with the acquisition phase matrix, five blood tones per pixel and view around a common projected velocity, slow tissue and noise. Estimate a local joint Gaussian of 2D velocity v and teacher error e from the 192 closest simulations in centered lag phase and coherence features. Condition on the filtered teacher estimate z = v + e. Zeroing the cross-covariance gives 321.8 mm/s synthetic RMSE. The small extra gain from modeling dependence leaves most of the synthetic improvement attributable to the auxiliary features and prior. True velocities are available only in the simulator for fitting this error model.
+
+**Temporal transfer.** On each acquisition, cross-fit two disjoint halves of the first 64 echoes as below. Distill conditional means into a four-echo IQ ridge model and add the site-averaged conditional velocity covariance to its residual scale matrix. Freeze predictions before reference scoring. Evaluate 640 power-selected observations at starts 64 and 80, reusing the original IQ scores below. The norm of the mean vector error changes from 48 to 104, 100 to 151, 318 to 309 and 1.4 to 3.5 mm/s on Acq2, 3, 10 and 20. Propagating uncertainty improves log score but cannot remove a systematic shift. Open-H-RF Waterloo carotid (Hsu and LITMUS, CC BY 4.0) provides RF-derived comparison vectors. These previously studied files cannot establish independent physical accuracy.
+
+[Simulation audit and experimental scores](results/generative/teacher_error.json). Use the four existing Waterloo beam caches and committed early_teacher.json.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_teacher_error
+python teacher_error.py cache
+```
+
 ## Can early IQ replace supervised calibration?
 
 **On four Waterloo files, learning from early IQ alone reduces pooled vector RMSE from 251.8 to 219.6 mm/s.** Reusing the pretrained hybrid as a feature extractor gives 219.4 mm/s. Within-file supervised adaptation still reaches 152.8 mm/s. The self-supervised methods require no Waterloo power or velocity maps for fitting.
