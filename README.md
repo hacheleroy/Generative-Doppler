@@ -4,6 +4,34 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Does moving the blood speckle improve velocity estimates?
+
+**Advection improves the likelihood of missing echoes on all three excluded Twente pump settings. Optical velocity error increases on all three.** Fitting the velocity weights to optical displacement reduces error, but removing the IQ evidence from those weights gives nearly the same result.
+
+![Held-out IQ likelihood, vector RMSE and velocity coverage for three Twente pump settings](results/generative/advective_iq.png)
+
+| Mixture weights | Envelope | Masked IQ NLL ↓ | Optical RMSE (mm/s) ↓ | 90% velocity coverage |
+|---|---|---:|---:|---:|
+| IQ only | Fixed | 2.789 | **49.87** | 97.6% |
+| IQ only | Advected | **2.295** | 72.95 | 83.1% |
+| Optical calibration | Fixed | 2.831 | 40.09 | 86.6% |
+| Optical calibration | Advected | 2.369 | 40.07 | 86.8% |
+| Optical calibration, prior alone | Advected | 2.374 | 40.03 | 86.7% |
+
+**Physical control.** Each velocity determines the Doppler phases in both views. The blood covariance envelope between lateral pixels separated by r at pulse lag h scales as exp(−‖(r − v h Δt)/σ‖²/4 − .10 |h|). The control removes only the translation in this envelope. Use 4 ms between pulses, local Gaussian widths .72 and .35 mm, 0.75 mm pixel spacing, slowly decorrelating tissue and white noise. The normalized patch likelihood treats three rows and two views as independent given one velocity and power fraction. The 585 hypotheses span 15 transverse speeds, 13 axial speeds and three blood fractions. These widths and component laws are modeling assumptions.
+
+**Learning.** Normalize each view from four echoes. Fit one log weight per hypothesis and an evidence temperature coefficient by conditional likelihood of echoes 5–8. The optical control instead fits the same parameters to in-fold optical velocity targets smoothed at 15 mm/s. Set the fitted coefficient to zero to isolate the optical prior. This retains the local probe orientation. Predict the posterior mean and use the smallest mean-centered disk containing 90% mass. Coverage on pump 160 with optical calibration and advection falls to 34.4%.
+
+**Evaluation.** Leave each pump out. Train on 3,136 patches at 3.4 V from the other two pumps. Evaluate at 7.1 V and starts 384 and 448. Score 2,352 patches in nats per normalized complex echo. Pool 619, 276 and 163 optical targets at settings 80, 120 and 160 with at least two valid within-input displacement pairs. The constant training-fold mean gives 41.09 mm/s. These observations overlap spatially. Velocity errors from the previous single-pump test below use a different split.
+
+[Fold results, fitted weights and optical errors](results/generative/advective_iq.json). Reuse the Twente ensemble caches below (Zorgdrager et al., Open-H-RF, CC BY 4.0).
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_advective_iq
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python advective_iq.py cache
+```
+
 ## Can we learn from missing IQ alone?
 
 **Two components improve average prediction of the next four echoes. The velocity result depends on the acquisition.** The two-component model agrees better with Waterloo RF-derived maps, while a single component fits Twente optical velocities better. Training uses no teacher, velocity or optical targets.
