@@ -4,6 +4,32 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## What can four echoes tell us about local fluctuations?
+
+**Four echoes and spatial position together predict total optical velocity with 31.96 mm/s vector RMSE. The conditional three-component mixture improves total log loss but raises the local fluctuation error from 11.86 to 12.86 mm/s.** The most reliable point prediction here is the estimated mean alone.
+
+![Mean predictor ablations, total and local vector error, log loss and synchronized shifts. Vertical lines span three training seeds.](results/generative/local_mixture.png)
+
+| Fluctuation model | Total RMSE | Local RMSE | Total log loss | Local log loss | Local 90% coverage |
+|---|---:|---:|---:|---:|---:|
+| Unconditional mixture | 31.96 | 11.86 | 13.656 | 10.455 | 91.4% |
+| Conditional Gaussian | 32.09 | 12.65 | 13.531 | 11.325 | 83.0% |
+| Conditional mixture | 32.14 | 12.86 | 13.077 | 11.190 | 81.5% |
+
+**Separate targets.** Average valid optical vectors at each site over eight candidate packets in a 64-frame window. Learn that mean by ridge regression using position, complex lag correlations and first differences from a single four-echo packet. Position alone gives 39.42 mm/s, IQ alone 35.40 and both 31.96. At test time the model never receives the optical mean or any neighboring packet. Subtract the measured site mean only to define fluctuation labels. Require three valid packets per site for this analysis, retaining 959 of 1,058 targets. This empirical centering induces dependence between residuals, which also include optical noise.
+
+**Generative law.** A 16-unit network predicts weights, means and diagonal scales of three Gaussian components from four echoes. Fit by maximum likelihood on residuals. The unconditional control receives zero features. Add the common estimated mean and its diagonal training error variance when sampling total velocity. Draws and exact log densities are available. The table averages three fits without extra smoothing. Log loss uses bits per two-component vector in mm/s. Coverage pools the two marginal intervals. Total 90% coverage is 87.4% for the conditional mixture.
+
+**Transfer and controls.** Use four early windows from the other two pumps for each excluded setting. On the two later windows per setting, enumerate the same 262,144 synchronized temporal shifts as below. The mixture gains .0243 bits per target over shifts when the whole input moves. Freezing the estimated mean and shifting only the residual law gives −.0013 bits. With 15 mm/s smoothing the respective gains are .0132 and .0036 bits. The local-only gain without smoothing varies from −.0469 to +.0934 across seeds. Better total density scores provide little evidence for reliable recovery of individual fluctuations.
+
+[Scores, coverage and window sums by fold and seed](results/generative/local_mixture.json). Use the Twente ensemble caches below (Zorgdrager et al., Open-H-RF, CC BY 4.0).
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_local_mixture
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python local_mixture.py cache
+```
+
 ## Does the temporal order of IQ coherence predict velocity?
 
 **On 1,058 Twente targets, dynamic vector RMSE falls from 39.02 to 37.43 mm/s between four and 64 echoes. A static velocity model reaches 37.46 mm/s.** Most of the improvement with additional echoes is also available to the static model.
