@@ -4,6 +4,30 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Does matching measured IQ statistics improve velocity inference?
+
+**Calibration reduces held-out IQ discrepancy by 20.1% and improves the log score. Vector RMSE increases at every pump.** Zero velocity still yields lower error. The previous broad-randomization experiment below also has lower RMSE (77.72 mm/s).
+
+![Held-out IQ discrepancies, vector errors versus zero velocity, and marginal coverage at each excluded pump](results/generative/calibrated_iq.png)
+
+| Equal-weight pump mean | Matched control | Calibrated |
+|---|---:|---:|
+| IQ moment RMS difference ↓ | 0.1604 | 0.1282 |
+| Vector RMSE (mm/s) ↓ | 81.71 | 84.38 |
+| Negative log likelihood (nats/coordinate) ↓ | 9.641 | 8.564 |
+| Nominal 80% marginal coverage | 64.0% | 66.5% |
+
+**Calibration.** Use the Twente 7.1 V windows at indices 448–511. In each fold hold out one pump entirely. From the other two, average the means and standard deviations of 36 lag features and the fraction of dynamic power (74 statistics in all). The fit uses all 784 four-pulse site packets per training pump without optical screening. Differentiate the squared discrepancy through simulated IQ to estimate five multipliers for lateral and axial sensitivity widths, clutter amplitude, noise and tissue drift. Use a bounded log parameterization and 120 Adam steps. These fitted scales may absorb model error and are not physical measurements.
+
+**Inversion.** Freeze the scales and retrain the six-component velocity posterior on 16,384 simulated packets per fold and seed. Both arms share the same velocity prior, nominal acquisition settings, angle distribution and simulation seeds. The control keeps all multipliers at one. Use the same three seeds and 1,164 valid optical targets as below, only scoring the pump omitted during calibration. Report pump means, with error bars across seeds. The three recordings share the same setup and the optical targets are correlated. This tests pump transfer within one instrument.
+
+[Calibration curves, scale factors and per-seed scores](results/generative/calibrated_iq.json). Prepare the same three Twente caches as below.
+
+```bash
+python -m unittest test_calibrated_iq test_iq_sbi
+python calibrated_iq.py cache
+```
+
 ## Can a differentiable IQ simulator teach four-pulse inversion?
 
 **Randomizing the instrument improves transfer, but zero velocity wins at all three Twente pump settings.** We trained only on simulated data. The six-component Gaussian mixture predicts the local velocity vector from raw and mean-subtracted complex correlations at lags 1–3 and the steering matrix. Its mean gives the point estimate.
