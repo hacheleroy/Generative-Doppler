@@ -4,6 +4,37 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can optical calibration transfer to independent Twente files?
+
+**On three 3.4 V recordings, conditioning simulated IQ on optical velocity reduces mean vector RMSE from 47.05 to 44.51 mm/s relative to a global calibration.** Direct supervision does better at 160 V and the uncertainty intervals remain too narrow in aggregate.
+
+![Conditional covariance score, four-echo velocity error and coverage on independent Twente files](results/generative/conditional_iq.png)
+
+| Training method | IQ energy ↓ | RMSE (mm/s) ↓ | NLL ↓ | 80% coverage |
+|---|---:|---:|---:|---:|
+| Uncalibrated simulator | 0.2593 | 49.88 | 5.701 | 46.1% |
+| Global calibration | 0.2346 | 47.05 | 4.944 | 58.3% |
+| Velocity-conditioned calibration | 0.2321 | 44.51 | 4.907 | 61.4% |
+| Shuffled calibration velocities | 0.2371 | 48.67 | 5.061 | 56.8% |
+| Direct measured IQ supervision | — | 48.72 | 7.822 | 50.7% |
+| Steering alone | — | 47.86 | 4.964 | 70.2% |
+
+**File split.** Fit only on 1,164 valid optical targets from Open-H-RF Twente vortexflow at 7.1 V transmit (frames 448–511). Evaluate separate 3.4 V files (frames 0–63). Pump settings 80, 120 and 160 V contribute 715, 275 and 325 valid targets respectively. The same setup and pump settings occur in training. Each site uses four echoes in a 3 × 3 patch. The optical reference averages valid displacements in the packet. Optical selection, spatial correlation and tracking error limit interpretation. These files have appeared in earlier benchmarks and are held out from this fit.
+
+**Forward calibration.** Estimate a distribution of normalized 8 × 8 complex sample covariances from two views and four pulses. Optimize the energy score with two independent simulations per optical velocity. A small network maps velocity components and their magnitudes to five multipliers for sensitivity widths, clutter, noise and drift. The global control uses constant multipliers. Shuffling breaks the pairing only during calibration. This constrains a summary of IQ, leaving the full signal law underdetermined.
+
+**Inversion.** Freeze calibration and resample training velocity and steering pairs for 8,192 simulated packets per seed. Fit a six-component velocity mixture using short-lag features and steering. Direct and steering-only controls resample the same number of measured training pairs. Test optics enter scoring and the forward diagnostic only. Average three training seeds and weight pumps equally. NLL is in nats per coordinate. Error bars show variation across seeds. The training-mean vector gives 48.01 mm/s. Conditional RMSE is 17.30, 31.26 and 84.95 mm/s across pumps. Steering alone reaches 30.09 at 120 V and direct supervision reaches 75.73 at 160 V. The prior and evaluation files differ from the unlabelled calibration benchmark below.
+
+[Forward weights, loss curves and per-recording scores](results/generative/conditional_iq.json). Use the existing experimental dependencies and a sibling SB-ULM-tracking checkout. Skip cache preparation when the six files are present.
+
+```bash
+python -m unittest test_conditional_iq
+mkdir -p cache
+export PYTHONPATH=../SB-ULM-tracking/src
+python -c 'from pathlib import Path; from ensemble64 import prepare; [prepare(Path("cache"), p, j) for j in (448,0) for p in (80,120,160)]'
+python conditional_iq.py cache
+```
+
 ## Does matching measured IQ statistics improve velocity inference?
 
 **Calibration reduces held-out IQ discrepancy by 20.1% and improves the log score. Vector RMSE increases at every pump.** Zero velocity still yields lower error. The previous broad-randomization experiment below also has lower RMSE (77.72 mm/s).
