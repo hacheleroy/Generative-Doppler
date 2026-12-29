@@ -4,6 +4,36 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can a learned residual correct a four-echo tone fit?
+
+**On Twente, learning phase errors reduces vector RMSE from 103.19 to 46.18 mm/s. Applying that correction unchanged worsens both Waterloo recordings.** A sensitivity-weighted mixture stays close to the fitted tone on Waterloo and improves mean error slightly, with incomplete interval coverage.
+
+![Vector error, joint predictive likelihood and 80% interval coverage for five estimators](results/generative/tone_residual.png)
+
+| Model | Twente RMSE | Acq0 RMSE | Acq1 RMSE | Calibrated marginal coverage, Twente / Acq0 / Acq1 |
+|---|---:|---:|---:|---:|
+| Tone | 103.19 | 86.98 | 61.21 | 78.9% / 100% / 100% |
+| Sensitivity-scaled tone | 103.19 | 86.98 | 61.21 | 78.9% / 42.7% / 55.6% |
+| Direct phase prediction | **42.49** | 96.12 | 80.61 | 82.5% / 47.7% / 53.8% |
+| Residual | 46.18 | 98.84 | 80.85 | 81.7% / 50.6% / 51.0% |
+| Gated mixture | 46.18 | **84.38** | **60.39** | 81.7% / 65.6% / 74.8% |
+
+**Hybrid distribution.** Fit a sinusoid plus a complex offset per site on two views of four pulses. Append the two phase estimates and explained energy fractions to the normalized Gram and geometry features. Learn a mixture for the difference between projected optical velocity and fitted phase. Combine three six-component networks. Sample residuals in phase space, add the fitted tone and invert the phase matrix. The joint velocity log density includes the change of variables. Direct prediction uses identical inputs and training draws. All RMSE values are in mm/s.
+
+**Exploratory transfer rule.** The tone control uses source RMS phase errors. A second control scales them by each projection row norm relative to its Twente median. Mix the residual distribution with this scaled tone, weighting the learned model by the mean sensitivity ratio clipped at one. This gives it about 12% weight on Waterloo. We introduced this rule after seeing weak transfer. No Waterloo labels enter training or interval calibration. These two recordings are development comparisons, requiring replication on new files.
+
+**Uncertainty.** Adjust 80% interval widths using only the separate Twente window. On Waterloo the unscaled tone covers everything with a mean width of 635 mm/s. The gated widths are 148 and 144 mm/s. On Acq1 the scaled tone has a better joint NLL than the mixture (10.85 versus 10.89 nats). The gated RMSE gains over the tone are small and do not hold on every window. The previous Twente-specific conditional simulator still reaches 36.51 mm/s.
+
+**Data.** Use 1,164 Twente optical targets and as many simulated packets per training seed, 1,382 independent-window calibration targets and 5,871 test targets across twelve pump-window groups. Reuse the two Open-H-RF Waterloo carotid recordings (Hsu and LITMUS) below with three windows of 80 power-selected sites per file. Their RF-derived reference vectors test consistency. A four-pulse estimate does not access the reference. The cache and source instructions are unchanged.
+
+[All group scores, sensitivity and calibration factors](results/generative/tone_residual.json).
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_tone_residual
+python tone_residual.py cache
+```
+
 ## Can a phase posterior transfer between probes?
 
 **A model trained on measured and simulated four-echo packets reduces Waterloo error relative to a demeaned lag estimate on both recordings. A fitted sinusoid with a constant background still agrees better with the supplied vector maps.**
