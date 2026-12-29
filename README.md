@@ -4,6 +4,31 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can a confidence score tell when to transfer a teacher correction?
+
+**The score is overconfident on Waterloo.** The estimated probability of improving a 32-echo teacher averages 46.9%. Against the RF-derived comparison map the correction helps in 15.9% of 320 cases (Brier .251, ROC AUC .511). On excluded Twente pumps the corresponding rates are 46.6% and 59.8% (353 cases, Brier .256, AUC .582).
+
+![Teacher errors, expected and observed correction success and four-echo student errors by acquisition](results/generative/transfer_trust.png)
+
+| Method | Twente teacher | Waterloo teacher | Waterloo four-echo student | Student 80% coverage | Development student |
+|---|---:|---:|---:|---:|---:|
+| Original single filter | 88.55 | 181.12 | 219.62 | 78.7% | 70.92 |
+| Full correction | 52.79 | 253.84 | 282.95 | 34.5% | 208.08 |
+| Fixed 10% | 83.29 | 176.87 | 220.95 | 75.6% | 80.81 |
+| Confidence weighted | 82.13 | 189.08 | 217.06 | 73.5% | 93.77 |
+
+**Geometry and confidence.** Convert phase pairs from three filters to Cartesian velocities with the local instrument matrix. Ridge regression learns a residual in their span from a normalized Gram matrix and symmetric coherence statistics. This removes ideal unwrapped phase scaling and respects changes of coordinates and constant view gains. Noise, wrapping and filter response can still depend on the probe. Train logistic regression on out-of-pump wins (lower squared vector error). For predicted probability p, use max(0, 2p−1) times min(1, q90/d)², where d is standardized tenth-neighbor distance to training data and q90 its held-out pump 90th percentile. The distance discount is heuristic. The fixed 10% comparison was added after examining the weights.
+
+**Evaluation.** Errors are vector RMSE in mm/s. Use the optical split below with nested pump exclusion. Refit on 846 Twente observations and freeze before Waterloo. Distill the first 64 echoes in opposite halves, then predict from four echoes starting at 64 or 80 (640 observations from Acq2/3/10/20, 320 from Acq0/1 for development). Separately audit teachers using echoes 64–95 against map 80 after freezing predictions. No target maps train the correction. Spatial overlap and prior exploration limit generalization. The small pooled student gain comes with worse coverage and higher negative log likelihood (13.58 vs 13.49). Keep the original teacher as the default. Waterloo measures agreement with an RF-derived comparator, with no independent optical truth.
+
+[Per-site errors, probabilities, weights and student scores](results/generative/transfer_trust.json). Reuse the Twente and Waterloo caches described below and optical_bias.json. Open-H-RF, Twente vortex flow (Zorgdrager et al.) and Waterloo carotid (Hsu and LITMUS), CC BY 4.0.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_transfer_trust
+python transfer_trust.py cache
+```
+
 ## Can optical references identify a shared teacher bias?
 
 **The best Twente correction fails on Waterloo.** A conditional phase correction reduces 32-echo teacher RMSE from 80.71 to 34.00 mm/s on excluded Twente pumps. A constant optical velocity learned from the other pumps already reaches 38.99 mm/s. On four Waterloo files, conditional correction increases four-echo student RMSE from 246.25 to 285.70 mm/s. A fixed phase offset gives lower pooled error but poor interval coverage.
