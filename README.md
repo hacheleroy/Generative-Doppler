@@ -4,6 +4,35 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Can two recent echoes select two earlier ones for forecasting?
+
+**On Twente, adaptive selection gains .074 bits per complex IQ value over four consecutive echoes. A fixed pair chosen on the training data gains .084 bits.** Rotating the learned decisions across sites gives nearly identical average performance to adaptive selection. The evidence supports changing the spacing more strongly than site-specific adaptation.
+
+![Log score gain over the last four echoes, future IQ error over time and the distribution of selected lag pairs.](results/generative/future_echo.png)
+
+| Four-input rule | Bits per IQ ↓ | Scaled MSE ↓ | 90% coverage |
+|---|---:|---:|---:|
+| Last four | 2.2962 | .7739 | 89.1% |
+| Training-best fixed pair | 2.2119 | .7454 | 90.8% |
+| Adaptive | 2.2226 | .7478 | 90.65% |
+| Rotated decisions | 2.2223 | .7496 | 90.6% |
+| Uniform pair | 2.2414 | .7532 | 90.5% |
+| Hindsight oracle | 2.0520 | .7086 | 91.8% |
+
+**Decision.** For each 20-echo episode, observe echoes 14 and 15 and request two earlier echoes from indices 0, 4, 8, 10, 12 and 13. The selector receives only the two recent echoes. It predicts relative log loss for 15 actions from their complex Gram matrices. At training time the frozen forecaster scores every pair and the selector regresses clipped relative losses. At test time the forecaster reads exactly four echoes. This is retrospective selection from a 16-echo buffer and assumes access to archived samples. The oracle uses the future and is only a diagnostic.
+
+**Generative model.** Scale each episode by the RMS of the two recent echoes. A neural network maps four-echo Gram matrices and lag coordinates to complex linear prediction weights and a real Cholesky factor. A proper complex Gaussian generates the next four echoes jointly at 4, 8, 12 and 16 ms. Each of the 18 patch and receive-view traces shares the same conditional temporal covariance. The loss factorizes across traces. Coverage counts marginal complex disks. The score uses pilot-normalized units. Persistence gives MSE 1.4271.
+
+**Transfer.** Reuse Twente vortexflow (Zorgdrager et al., Open-H-RF, CC BY 4.0). Fit on four early 3.4 V windows of each of the other two pumps. Evaluate two 7.1 V windows per held-out pump, three disjoint episodes per window and 49 sites. Average three training seeds on the same 882 site-episodes. Adaptive gains versus recent are +.216, −.009 and +.014 bits for pumps 80, 120 and 160. The fixed pair is selected per fit. The shift control averages 48 nonzero cyclic rotations of the decisions within each episode. The measured outcome is future acoustic IQ, which can include tissue and clutter. It does not validate blood velocity.
+
+[Per-window scores, action counts, decision shifts and horizons](results/generative/future_echo.json). Reuse the Twente cache or install the range reader as below.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_future_echo
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python future_echo.py cache
+```
+
 ## Do longer ensembles recover finer fluctuations?
 
 **On 426 fixed Twente targets, longer temporal averages lose the small four-echo advantage at 5.41 mm.** No combination beats the zero-fluctuation predictor when training and test sites are both matched across optical widths. This tests two ways of using context. An optimal estimator could always ignore extra echoes.
