@@ -4,6 +4,40 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Which four pulse times predict both future IQ and optical velocity?
+
+**A wider span improves the acoustic forecast on all three held-out pumps. Velocity RMSE increases from 37.17 to 39.64 mm/s on average.** The joint score is essentially tied with four recent echoes. For velocity alone, keep consecutive sampling on this benchmark.
+
+![Each point is a timing pattern. Lower future IQ loss and lower velocity error are better.](results/generative/pulse_design.png)
+
+| Timing rule | Bits per complex IQ | Velocity RMSE (mm/s) | IQ MSE | Joint loss |
+|---|---:|---:|---:|---:|
+| Recent | 2.9056 | 37.17 | .8889 | 3.2773 |
+| Even | 2.8707 | 43.23 | .8610 | 3.3030 |
+| IQ | 2.8698 | 42.99 | .8596 | 3.2998 |
+| Velocity | 2.8807 | 38.94 | .8709 | 3.2701 |
+| Joint | 2.8818 | 39.64 | .8715 | 3.2782 |
+
+**Design.** Replay Twente vortexflow (Zorgdrager et al., Open-H-RF, CC BY 4.0) at 4 ms resolution. Fix the last observation at 60 ms so every design predicts the same future at 64–76 ms. Enumerate all 455 choices of three earlier instants. Recent uses 48, 52, 56, 60 ms and Even uses 0, 20, 40, 60 ms. Joint minimizes future negative log likelihood in bits per complex value plus .01 times vector RMSE in mm/s. Trading 0.1 bit for 10 mm/s is a design choice. Weights from .0025 to .04 all give worse average velocity than Recent.
+
+**Selection.** On each split, fit on four early 3.4 V windows of one source pump and validate on the other, then reverse roles and average scores. Select the schedule on these sources alone. Refit on both and evaluate two late 7.1 V windows from the excluded pump. Mean scores give each pump equal weight. Three disjoint 20-frame episodes per window and 49 sites give 882 acoustic site-episodes and 417 valid optical targets. Sites within a window are dependent.
+
+| Excluded pump | Selected times (ms) | Optical targets | Recent → Joint RMSE (mm/s) |
+|---|---|---:|---:|
+| 80 | 0, 24, 32, 60 | 240 | 36.29 → 40.39 |
+| 120 | 4, 28, 32, 60 | 113 | 24.48 → 28.10 |
+| 160 | 0, 4, 8, 60 | 64 | 50.74 → 50.43 |
+
+**Models.** Normalize each patch by its final echo RMS. Fit complex ridge regression with joint four-frame Gaussian residuals for IQ. For velocity use ridge regression on site coordinates and the six complex pair correlations in each receive view. Average at least two valid optical displacements in the last 12 ms. Only four acoustic echoes enter either predictor. The optical window favors recent motion. The previous neural forecast used different scaling, so compare scores within this replay. Prospective hardware timing remains untested.
+
+[Source validation, held-out scores for all schedules and sensitivity](results/generative/pulse_design.json). Reuse the Twente cache or enable the range reader.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_pulse_design
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python pulse_design.py cache
+```
+
 ## Can two recent echoes select two earlier ones for forecasting?
 
 **On Twente, adaptive selection gains .074 bits per complex IQ value over four consecutive echoes. A fixed pair chosen on the training data gains .084 bits.** Rotating the learned decisions across sites gives nearly identical average performance to adaptive selection. The evidence supports changing the spacing more strongly than site-specific adaptation.
