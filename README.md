@@ -4,6 +4,32 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Which part of the next echo is predictable from four measurements?
+
+**Advecting speckle improves future log loss and optical velocity over a phase-only flow model on all three pumps. A slow-only acoustic model with the same supervised velocity head still has lower average velocity error.** On pumps 120 and 160, removing the predicted flow component even improves the squared error of the IQ forecast.
+
+![Predictive log loss, optical velocity error and effect of removing the flow mean on three excluded pumps](results/generative/separated_echo.png)
+
+| Acoustic model | Bits per future IQ | Optical RMSE (mm/s) | IQ MSE | MSE without flow mean | MSE without slow mean |
+|---|---:|---:|---:|---:|---:|
+| Slow | 2.6698 | 36.11 | .8827 | .8827 | 1.0090 |
+| Phase | 2.6523 | 38.92 | .8814 | .8708 | .9792 |
+| Advect | 2.6224 | 37.47 | .8751 | .8680 | .9920 |
+
+**Representation.** A network maps position and normalized correlations between four echoes in two views to vector velocity, component powers, decorrelation and slow phase drift. A proper complex Gaussian model adds slow clutter, flow and white noise covariances. The slow phase moves by at most .12 rad per echo. Phase ties flow phase to predicted velocity. Advect also translates the correlation envelope at 4 ms intervals using lateral and axial scales .72 and .35 mm. For each of three patch rows in each view, condition the next four echoes at three lateral pixels jointly on the first four. Separate cross-covariances yield additive conditional means. The last two columns remove one mean after fitting, keeping the other fixed.
+
+**Protocol.** Reuse Twente vortexflow (Zorgdrager et al., Open-H-RF, CC BY 4.0). Each split uses four early 3.4 V windows per source pump and two later 7.1 V windows on the excluded pump. Normalize by past RMS only. Train for 320 AdamW steps on future log loss in bits plus optical vector squared error divided by 2,500. Only four echoes enter inference. Average scores equally over pumps, using 2,352 site-packets and 1,058 valid optical estimates. These sites are correlated. One seed per split.
+
+**Interpretation.** Optical RMSE for Advect is 33.41, 23.55 and 55.45 mm/s on pumps 80, 120 and 160. The Slow model reaches 35.41, 23.30 and 49.64. Predictive density rewards covariance as well as mean accuracy. Without isolated tissue and blood IQ, physical attribution remains unverified. The earlier timing benchmark uses different windows within each packet.
+
+[Per-pump and per-window scores, component energies and ablations](results/generative/separated_echo.json). Reuse the Twente cache or enable the range reader.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_separated_echo
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python separated_echo.py cache
+```
+
 ## Which four pulse times predict both future IQ and optical velocity?
 
 **A wider span improves the acoustic forecast on all three held-out pumps. Velocity RMSE increases from 37.17 to 39.64 mm/s on average.** The joint score is essentially tied with four recent echoes. For velocity alone, keep consecutive sampling on this benchmark.
