@@ -4,6 +4,31 @@
 
 [Four-pulse simulation](#what-do-four-consecutive-echoes-tell-us) · [Measured signals](#does-the-model-transfer-to-measured-echoes) · [Timing controls](#how-does-changing-the-clock-affect-aliasing) · [Demo](demo.ipynb)
 
+## Do longer ensembles recover finer fluctuations?
+
+**On 426 fixed Twente targets, longer temporal averages lose the small four-echo advantage at 5.41 mm.** No combination beats the zero-fluctuation predictor when training and test sites are both matched across optical widths. This tests two ways of using context. An optimal estimator could always ignore extra echoes.
+
+![Skill relative to shared optical energy at three optical widths with 2 mm spatial smoothing. The two rows differ in training masks. Vertical scales vary.](results/generative/scale_budget.png)
+
+| Optical width, mean pooling | 4 echoes | 8 | 16 | 32 | 64 |
+|---|---:|---:|---:|---:|---:|
+| 1.86 mm | −32.5% | −33.1% | −23.5% | −28.0% | −91.0% |
+| 3.64 mm | −4.4% | −4.8% | −7.2% | −20.7% | −59.7% |
+| 5.41 mm | +6.0% | +2.5% | −2.3% | −17.3% | −41.7% |
+| 5.41 mm, matched training too | −2.0% | −4.5% | −15.3% | −49.5% | −41.6% |
+
+**Measurement.** Reuse the two split optical displacements and the four-echo regression below. Hold the original target time fixed. Extend in contiguous blocks of four echoes, forward for the first 64-frame window and backward for the second. The 64 echoes span 252 ms. The two windows can overlap in IQ support. Mean averages block features. Context presents the target features and the average of all other blocks separately. Both use within-block correlations. Neither estimates a single velocity over a longer optical interval. Train on early 3.4 V windows of the other two pumps. An additional window at start 192 supplies IQ context only. Test two 7.1 V windows per excluded pump. Recompute all three spatial supports with and without matching the training masks. The four-echo cases reproduce the previous scores.
+
+**Alignment.** Repeat all 8⁶ synchronized shifts of the predictions, and 8³ shifts tying both windows of each pump. Also hold the target packet fixed and shift only the additional Context features. For smoothed 5.41 mm targets with width-specific training, the 16-echo Context score is −11.0% of shared energy. Correct alignment nevertheless improves over the mean context shift by 28.4% of total optical energy. At 64 echoes that advantage is −5.3%. These descriptive controls span overlapping windows and many comparisons. They measure predictive skill under this pipeline, without estimating mutual information. The finest optical width has a particularly unstable denominator.
+
+[Per-pump, window and shift results for every setting](results/generative/scale_budget.json). Twente vortexflow by Zorgdrager et al., Open-H-RF, CC BY 4.0. Use the range reader and dependencies below. The script fills missing ensemble caches.
+
+```bash
+export PYTHONPATH=../SB-ULM-tracking/src
+python -m unittest test_scale_budget
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python scale_budget.py cache
+```
+
 ## How much optical fluctuation energy can four echoes predict?
 
 **A small gain at coarse optical resolution disappears when training also uses common sites.** With 5.41 mm optical windows and smoothed IQ features, vector RMSE falls from 8.375 to 8.130 mm/s on the same 426 targets. Restricting training to sites valid at all three widths raises it to 8.454 mm/s. This experiment measures the performance of one predictor. It cannot establish an acoustic information ceiling.
